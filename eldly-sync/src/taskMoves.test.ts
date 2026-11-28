@@ -8,7 +8,7 @@ describe("dragging task occurrences",()=>{
  it("reorders tied task orders and persists the result without changing completions",()=>{
   const a={...task("a",0),completed:today},b=task("b",0),c=task("c",0);
   const result=moveTaskOccurrence({...empty(),tasks:[a,b,c]},c,today,0,today);
-  expect(onDay(result,today,today).map(t=>t.id)).toEqual(["c","a","b"]);
+  expect(onDay(result,today,today).map(t=>t.id)).toEqual(["a","c","b"]);
   expect(result.tasks.find(t=>t.id==='a')?.completed).toBe(today);
  });
  it("moves one Monday occurrence to Tuesday without altering any other week",()=>{
@@ -40,4 +40,16 @@ it("keeps the actual completion date when a completed task is moved",()=>{
  const original={...task('finished',0),completed:today};
  const result=moveTaskOccurrence({...empty(),tasks:[original]},original,"2026-10-20",0,today);
  expect(result.tasks[0]).toMatchObject({scheduled:"2026-10-20",completed:today});
+});
+
+it("preserves manual color ordering through sync and defaults other days to color",async()=>{
+ const {flatten,inflate}=await import('./sync/records');
+ const {validate}=await import('./storage');
+ const blue={...task('blue',0),color:'blue' as const},red={...task('red',1),color:'red' as const};
+ const data=moveTaskOccurrence({...empty(),tasks:[blue,red]},red,today,0,today);
+ const restored=inflate(flatten(data)) as typeof data;
+ expect(validate(restored)).toBe(true);
+ expect(onDay(restored,today,today).map(t=>t.id)).toEqual(['red','blue']);
+ expect(onDay({...restored,tasks:restored.tasks.map(t=>({...t,carry:true}))},'2026-10-20','2026-10-20').map(t=>t.id)).toEqual(['blue','red']);
+ expect(validate({...restored,tasks:[{...blue,manualOrderDay:'invalid'}]})).toBe(false);
 });

@@ -29,6 +29,7 @@ export function validate(x: unknown): x is Data {
     typeof t.carry === "boolean" &&
     typeof t.important === "boolean" &&
     Number.isFinite(t.order) &&
+    (t.manualOrderDay === undefined || date(t.manualOrderDay)) &&
     (!t.routineId || typeof t.routineId === "string") &&
     (t.deleted === undefined || typeof t.deleted === "boolean") &&
     (t.deadline === undefined ||

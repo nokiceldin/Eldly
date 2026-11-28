@@ -9,5 +9,5 @@ export function moveTaskOccurrence(data: Data, task: Task, day: string, index: n
   const insert = Math.max(0,Math.min(peers.length,index));
   // Occurrence order values may tie for generated routines; renumber this day's rows only.
   const ordered=[...peers.slice(0,insert),{...current,scheduled:day},...peers.slice(insert)];
-  return ordered.reduce((nextData,row,i)=>saveTask(nextData,{...row,order:i*1024}),data);
+  return ordered.reduce((nextData,row,i)=>saveTask(nextData,{...row,order:i*1024,manualOrderDay:day}),data);
 }
