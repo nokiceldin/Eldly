@@ -1,8 +1,6 @@
 import { add, localDay, monday, type Data } from './engine';
 import { getHabits, validXPRule, type Habit, type HabitColor, type XPRule } from './mapping';
 import { GOALS, defaultTargets, goalPlan, initialGoalPlan } from './goals';
-import {readCoinPolicy,displayCoinData} from './coinControl';
-import {partnerAmounts} from '../shared/tracker-permissions';
 import { datedCoinRule } from './trackerRules';
 import { mergeTrackerChanges, validGoalTarget } from './trackerChanges';
 export type GoalEdit={id:string;label:string;value:string;maximum:boolean;hours:boolean;days:boolean};
@@ -14,7 +12,6 @@ export function trackerGoals(data:Data,habit:Habit,owner:boolean,today=localDay(
 }
 export function saveTrackerSettings(latest:Data,before:Habit,label:string,rule:XPRule,goals:GoalEdit[],previousGoals:GoalEdit[],owner:boolean,today=localDay(),color?:HabitColor,kind:Habit['kind']=before.kind):Data{
  if(!label.trim()||label.trim().length>80||!validXPRule(rule))throw Error('Check the tracker name, coin amount and limits.');
- if(readCoinPolicy()){const approved=getHabits(displayCoinData(latest).mapping).find(h=>h.id===before.id)?.xp;rule=partnerAmounts(rule,approved);}
  const legacy=owner&&GOALS.some(g=>g.habit===before.id);
  const from=monday(today),currentHabits=latest.mapping?.habits??getHabits(latest.mapping);
  let habit:Habit={...before,rulesFrom:before.rulesFrom||from,kind,...(kind!==before.kind?{previousKinds:[...new Set([...(before.previousKinds||[]),before.kind])],kindHistory:[...(before.kindHistory||[{from:'1900-01-01',kind:before.kind}]).filter(p=>p.from<from),{from,kind}]}:{}),label:label.trim(),color:color??before.color,...datedCoinRule(before,rule,from)},plans=latest.goalPlans;

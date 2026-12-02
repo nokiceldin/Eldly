@@ -6,6 +6,7 @@ begin
  -- Social mutations are small and serialized to enforce singleton pairs and replay protection.
  perform pg_advisory_xact_lock(782631);
  if not exists(select 1 from myspace_users where id=actor and active) then raise exception 'SOCIAL: Please sign in again.';end if;
+ if action in('set_friend_rules','propose_rules','review_rules') then raise exception 'SOCIAL: Friend coin control has been removed.';end if;
  starts:=date_trunc('week',current_date)::date+7;
  if action='friend_request' then
   select id into other from myspace_users where username=lower(trim(p->>'username')) and active;
@@ -47,9 +48,6 @@ begin
    if exists(select 1 from myspace_best_members where user_id in(actor,other)) then raise exception 'SOCIAL: One of you already has a best friend.';end if;
    insert into myspace_best_pairs(id,a,b,starts_on) values(br.id,least(actor,other),greatest(actor,other),starts);
    insert into myspace_best_members values(actor,br.id),(other,br.id);
-   insert into myspace_coin_controls(user_id,starts_on,legacy) values(actor,starts,p->'mine'),(other,starts,p->'theirs') on conflict(user_id) do nothing;
-   update myspace_coin_proposals set status='canceled' where owner_id in(actor,other) and status='pending';
-   insert into myspace_coin_proposals(id,owner_id,reviewer_id,pair_id,config) values((p->>'mineId')::uuid,actor,other,br.id,p->'mine'),((p->>'theirsId')::uuid,other,actor,br.id,p->'theirs');
    update myspace_best_requests set status=case when id=br.id then 'accepted' else 'canceled' end where status='pending' and (requester in(actor,other) or recipient in(actor,other));
   else update myspace_best_requests set status=case when action='best_decline' then 'declined' else 'canceled' end where id=br.id;end if;
  elsif action='best_leave' then
@@ -57,30 +55,6 @@ begin
   if pair.id is null then raise exception 'SOCIAL: You do not have a best friend.';end if;
   update myspace_best_pairs set ended_at=now() where id=pair.id;delete from myspace_best_members where pair_id=pair.id;
   update myspace_coin_proposals set status='canceled' where pair_id=pair.id and status='pending';
- elsif action='propose_rules' then
-  select q.* into pair from myspace_best_pairs q join myspace_best_members m on m.pair_id=q.id where m.user_id=actor;
-  if pair.id is null then raise exception 'SOCIAL: Choose a best friend first.';end if;
-  other:=case when pair.a=actor then pair.b else pair.a end;
-  update myspace_coin_proposals set status='superseded' where owner_id=actor and status='pending';
-  insert into myspace_coin_proposals(id,owner_id,reviewer_id,pair_id,config) values((p->>'id')::uuid,actor,other,pair.id,p->'config');
- elsif action='review_rules' then
-  select r.* into proposal from myspace_coin_proposals r join myspace_best_members m on m.pair_id=r.pair_id and m.user_id=actor where r.id=(p->>'id')::uuid and r.reviewer_id=actor and r.status='pending';
-  if proposal.id is null then raise exception 'SOCIAL: This review is no longer available.';end if;
-  if p->>'decision'='approve' then
-   select greatest(starts_on,starts) into starts from myspace_best_pairs where id=proposal.pair_id;
-   update myspace_coin_proposals set status='approved',reviewed_config=p->'config',reviewed_at=now(),effective_from=starts where id=proposal.id;
-   update myspace_coin_controls set revision=revision+1,periods=(select coalesce(jsonb_agg(e),'[]') from jsonb_array_elements(periods) e where e->>'from'<>starts::text)||jsonb_build_array(jsonb_build_object('from',starts,'config',p->'config','reviewer',actor)) where user_id=proposal.owner_id;
-  elsif p->>'decision'='decline' then update myspace_coin_proposals set status='declined',reviewed_at=now() where id=proposal.id;
-  else raise exception 'SOCIAL: Choose approve or decline.';end if;
- elsif action='set_friend_rules' then
-  other:=(p->>'userId')::uuid;
-  select q.* into pair from myspace_best_pairs q join myspace_best_members m on m.pair_id=q.id and m.user_id=actor join myspace_best_members theirs on theirs.pair_id=q.id and theirs.user_id=other where q.id=(p->>'pairId')::uuid and q.ended_at is null and actor<>other;
-  if pair.id is null then raise exception 'SOCIAL: You can only edit your current best friend’s coin rules.';end if;
-  if not exists(select 1 from eldinos_account_state where user_id=other and revision=(p->>'dataRevision')::bigint) then raise exception 'SOCIAL: Their trackers changed. Reopen their profile.';end if;
-  update myspace_coin_controls set starts_on=least(starts_on,(p->>'from')::date),periods=(select coalesce(jsonb_agg(e),'[]') from jsonb_array_elements(periods) e where e->>'from'<p->>'from')||jsonb_build_array(jsonb_build_object('from',p->>'from','config',p->'config','reviewer',actor)),revision=revision+1 where user_id=other and revision=(p->>'expectedRevision')::bigint;
-  if not found then raise exception 'SOCIAL: These rules changed. Reopen your friend’s profile.';end if;
-  update myspace_coin_proposals set status='superseded' where owner_id=other and status='pending';
-  insert into myspace_notifications(id,recipient,actor,kind,source_key,rule_changes) values((p->>'id')::uuid,other,actor,'rules_changed','rules:'||(p->>'id'),p->'changes');
  elsif action='save_avatar' then
   update myspace_profiles set avatar_changed_at=case when avatar_preset is distinct from p->>'avatarId' then coalesce(avatar_changed_at,now()) else avatar_changed_at end,avatar_preset=p->>'avatarId' where user_id=actor;
   if not found then raise exception 'SOCIAL: Open your profile and try again.';end if;

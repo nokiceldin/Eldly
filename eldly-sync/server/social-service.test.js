@@ -35,15 +35,6 @@ it('requires mutual friendship and rejects self, duplicates and third-party answ
 it('allows one mutually accepted best friend and cancels competing invitations',async()=>{
  await expect(act(a,'best_request',{userId:b})).rejects.toThrow('accept this friend');await friends();await friends(c,b);await act(a,'best_request',{userId:b});await act(c,'best_request',{userId:b});const reqs=(await dash(b)).bestRequests;await act(b,'best_accept',{id:reqs.find(r=>r.username==='alice').id});await expect(act(b,'best_accept',{id:reqs.find(r=>r.username==='carol').id})).rejects.toThrow('no longer');expect((await db.query('select * from myspace_best_members')).rows).toHaveLength(2);expect((await dash(a)).bestFriend.username).toBe('bob');expect((await dash(b)).bestFriend.username).toBe('alice');expect((await dash(c)).bestFriend).toBeNull();await expect(act(c,'best_request',{userId:b})).rejects.toThrow('already has');
 });
-it('only the partner can review, adjusts rates and never copies logs or rewrites the baseline',async()=>{
- await pair();const proposal=(await dash(b)).proposals.find(p=>p.incoming);expect(proposal.config.habits[0].xp.amount).toBe(10);expect(JSON.stringify(proposal)).not.toMatch(/PRIVATE-NOTE|entries/);
- await expect(act(a,'review_rules',{id:proposal.id,decision:'approve'})).rejects.toThrow('not available');await expect(act(c,'review_rules',{id:proposal.id,decision:'approve'})).rejects.toThrow('not available');
- await act(b,'review_rules',{id:proposal.id,decision:'approve',adjustments:{'tennis-test':{amount:6,weeklyCap:30}},bonuses:{goal:0,record:0}});const policy=await service.policy(a);expect(policy.legacy.habits[0].xp.amount).toBe(10);expect(policy.periods).toHaveLength(1);expect(policy.periods[0].config.habits[0].xp).toEqual({amount:6,basis:'entry',weeklyCap:50});expect(policy.periods[0].from>=policy.starts_on).toBe(true);
- await expect(act(b,'review_rules',{id:proposal.id,decision:'approve'})).rejects.toThrow('not available');await act(a,'propose_rules',{config:{habits:[]}});const pending=(await dash(a)).proposals.find(p=>p.status==='pending');expect(pending.config.habits).toHaveLength(1);expect((await service.policy(a)).periods).toEqual(policy.periods);await act(b,'review_rules',{id:pending.id,decision:'decline'});expect((await service.policy(a)).periods).toEqual(policy.periods);
-});
-it('preserves the policy on leave or unfriend and blocks stale reviews',async()=>{
- await pair();const pending=(await dash(b)).proposals.find(p=>p.incoming);await act(a,'best_leave');expect((await dash(a)).bestFriend).toBeNull();expect((await dash(b)).bestFriend).toBeNull();expect((await dash(a)).friends[0].status).toBe('accepted');expect(await service.policy(a)).not.toBeNull();await expect(act(b,'review_rules',{id:pending.id,decision:'approve'})).rejects.toThrow('not available');await expect(act(a,'propose_rules')).rejects.toThrow('Choose a best friend');await act(a,'best_request',{userId:b});await act(b,'best_accept',{id:(await dash(b)).bestRequests[0].id});await act(a,'friend_remove',{id:(await dash(a)).friends[0].id});expect((await dash(b)).bestFriend).toBeNull();expect((await dash(b)).friends).toHaveLength(0);expect(await service.policy(a)).not.toBeNull();
-});
 it('emits private generic goal milestones once and sends one celebration back',async()=>{
  await friends();await act(a,'friend_request',{username:'carol'});await act(a,'visit',{timezone:'America/Indiana/Indianapolis'});expect((await dash(b)).notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')).toHaveLength(0);
  await save(a,{...empty(),mapping:{version:1,startedOn:'2026-10-19',habits:[{id:'tennis-secret',label:'PRIVATE-GOAL-LABEL',kind:'check',color:'blue',xp:{amount:10,basis:'entry'},goal:{target:5,maximum:false,from:'2026-10-19'}}],entries:Object.fromEntries([19,20,21,22,23].map(d=>[`2026-10-${d}`,{'tennis-secret':{kind:'check'}}]))}});await service.milestones(a);await service.milestones(a);const inbox=await dash(b);expect(inbox.notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')).toHaveLength(1);expect(inbox.notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')[0]).toMatchObject({kind:'goal',username:'alice',read:false});expect(JSON.stringify(inbox)).not.toMatch(/tennis-secret|PRIVATE-GOAL-LABEL/);expect((await dash(c)).notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')).toHaveLength(0);const id=inbox.notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')[0].id;await expect(act(c,'celebrate',{id})).rejects.toThrow('unavailable');await act(b,'celebrate',{id});expect((await dash(a)).notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')[0]).toMatchObject({kind:'celebration',username:'bob'});expect((await dash(b)).notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')[0].celebrated).toBe(true);await expect(act(b,'celebrate',{id})).rejects.toThrow('already celebrated');expect((await dash(a)).notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')).toHaveLength(1);await act(a,'notifications_read');expect((await dash(a)).notifications.filter(n=>n.kind==='goal'||n.kind==='celebration')[0].read).toBe(true);
@@ -70,15 +61,13 @@ it('persists only fixed portrait choices for the caller and shares the portrait 
  await expect(act(a,'save_avatar',{avatarId:'https://example.com/image.png'})).rejects.toThrow('portraits');
  await expect(act(a,'save_avatar',{avatar:{...avatar,url:'other-picture'}})).rejects.toThrow('portraits');
 });
-it('supports declined and canceled requests and invalidates superseded reviews',async()=>{
+it('supports declined and canceled friend and best-friend requests',async()=>{
  await act(a,'friend_request',{username:'bob'});let id=(await dash(b)).friends[0].id;await act(a,'friend_cancel',{id});expect((await dash(b)).friends).toEqual([]);
  await act(a,'friend_request',{username:'bob'});id=(await dash(b)).friends[0].id;await act(b,'friend_decline',{id});await friends();
  await act(a,'best_request',{userId:b});id=(await dash(b)).bestRequests[0].id;await act(b,'best_decline',{id});
  await act(a,'best_request',{userId:b});id=(await dash(b)).bestRequests[0].id;await act(a,'best_cancel',{id});
  await act(a,'best_request',{userId:b});await act(b,'best_accept',{id:(await dash(b)).bestRequests[0].id});
- const old=(await dash(b)).proposals.find(p=>p.incoming&&p.status==='pending');await act(a,'propose_rules');
- await expect(act(b,'review_rules',{id:old.id,decision:'approve'})).rejects.toThrow('not available');
- const current=(await dash(b)).proposals.find(p=>p.incoming&&p.status==='pending');await act(b,'review_rules',{id:current.id,decision:'approve',adjustments:{'tennis-test':{weeklyCap:null}}});expect((await service.policy(a)).periods[0].config.habits[0].xp.weeklyCap).toBe(50);
+ expect((await dash(a)).proposals).toEqual([]);expect(await service.policy(a)).toBeNull();
 });
 it('can rerun the additive migration without deleting profiles or existing policies',async()=>{
  await pair();const before=await service.policy(a);const another=createSocialService({query:async(q,p)=>(await db.query(q,p)).rows},{now:()=>now});await another.ensure();expect(await another.policy(a)).toEqual(before);
@@ -117,40 +106,7 @@ it('allows gifts to two friends in one week while blocking repeats for each and 
  now=new Date('2026-10-26T16:00:00Z');await act(b,'celebrate',{id:alice[1].id,withCoins:true});expect(await service.gifts(a)).toBe(20);
 });
 
-it('lets only the current best friend submit immediate coin changes, syncs them and records what changed',async()=>{
- await pair();const view=await dash(b),rules=view.bestFriendRules;expect(rules.userId).toBe(a);expect(rules.config.habits[0].xp.amount).toBe(10);
- const body={userId:a,version:rules.version,adjustments:{'tennis-test':{amount:6,weeklyCap:30}},bonuses:{goal:9,record:40}};
- await expect(act(a,'set_friend_rules',body)).rejects.toThrow('current best friend');await expect(act(c,'set_friend_rules',body)).rejects.toThrow('current best friend');await expect(act(b,'set_friend_rules',{...body,userId:c})).rejects.toThrow('current best friend');
- await act(b,'set_friend_rules',body);const own=await dash(a),policy=await service.policy(a);expect(policy.starts_on).toBe('2026-10-19');expect(policy.periods.at(-1).from).toBe('2026-10-19');expect(policy.periods.at(-1).config.habits[0].xp).toEqual({amount:6,basis:'entry',weeklyCap:50});expect(policy.legacy.habits[0].xp.amount).toBe(10);
- const notice=own.notifications.find(n=>n.kind==='rules_changed');expect(notice.username).toBe('bob');expect(notice.createdAt).toBeTruthy();expect(notice.ruleChanges.join(' ')).toContain('10 coins');expect(notice.ruleChanges.join(' ')).toContain('6 coins');expect(notice.ruleChanges.join(' ')).toContain('Coins per weekly goal: 3 → 9');expect(JSON.stringify(notice)).not.toMatch(/PRIVATE-NOTE|Private task title/);
- expect((await dash(b)).bestFriendRules.config.habits[0].xp.amount).toBe(6);await expect(act(b,'set_friend_rules',body)).rejects.toThrow('changed');
- const current=(await dash(b)).bestFriendRules;await act(a,'best_leave');await expect(act(b,'set_friend_rules',{...body,version:current.version})).rejects.toThrow('current best friend');
-});
-it('keeps friend-rule editors valid across logging but rejects changed trackers and preserves owner limits',async()=>{
- await pair();const rules=(await dash(b)).bestFriendRules;const rows=(await db.query('select record_key,value,deleted from eldinos_account_records where user_id=$1',[a])).rows;const {inflateRecords}=await import('./coin-config.js');const data=inflateRecords(rows)['checkly-data-v1'];data.mapping.entries['2026-10-23']={'tennis-test':{kind:'check'}};await save(a,data);
- await act(b,'set_friend_rules',{userId:a,version:rules.version,adjustments:{'tennis-test':{amount:12,weeklyCap:null}}});expect((await service.policy(a)).periods.at(-1).config.habits[0].xp).toEqual({amount:12,basis:'entry',weeklyCap:50});
- const next=(await dash(b)).bestFriendRules;data.mapping.habits[0].label='New tracker name';await save(a,data);await expect(act(b,'set_friend_rules',{userId:a,version:next.version,adjustments:{'tennis-test':{amount:7}}})).rejects.toThrow('changed');
-});
-it('applies already approved scheduled rules immediately, preserves past weeks, and notifies only once',async()=>{
- await pair();const proposal=(await dash(b)).proposals.find(p=>p.incoming);await act(b,'review_rules',{id:proposal.id,decision:'approve',adjustments:{'tennis-test':{amount:8}}});
- const policy=await service.policy(a);expect(policy.starts_on).toBe('2026-10-19');expect(policy.periods.at(-1).from).toBe('2026-10-19');expect(policy.periods.at(-1).config.habits[0].xp.amount).toBe(8);expect(policy.legacy.habits[0].xp.amount).toBe(10);
- expect((await dash(a)).notifications.filter(n=>n.kind==='rules_changed')).toHaveLength(1);await dash(a);await dash(b);expect((await dash(a)).notifications.filter(n=>n.kind==='rules_changed')).toHaveLength(1);
-});
 
-it('preserves a negative best-friend rate in saved policy, editor and change notification',async()=>{
- await pair();const rules=(await dash(b)).bestFriendRules;
- await act(b,'set_friend_rules',{userId:a,version:rules.version,adjustments:{'tennis-test':{amount:-100,weeklyCap:null}}});
- expect((await service.policy(a)).periods.at(-1).config.habits[0].xp.amount).toBe(-100);
- expect((await dash(b)).bestFriendRules.config.habits[0].xp.amount).toBe(-100);
- expect((await dash(a)).notifications.find(n=>n.kind==='rules_changed').ruleChanges.join(' ')).toContain('-100 coins');
-});
-it('omits untouched tracker rules when submitting only a bonus change',async()=>{
- await pair();const rules=(await dash(b)).bestFriendRules;
- await act(b,'set_friend_rules',{userId:a,version:rules.version,adjustments:Object.fromEntries(rules.config.habits.map(h=>[h.id,{...h.xp,weeklyCap:h.xp.weeklyCap??null,dailyCountCap:h.xp.dailyCountCap??null,threshold:h.xp.threshold??null,secondary:h.xp.secondary??null}])),bonuses:{goal:9,record:20}});
- expect((await dash(a)).notifications.find(n=>n.kind==='rules_changed').ruleChanges).toEqual(['Coins per weekly goal: 3 → 9']);
- const next=(await dash(b)).bestFriendRules;
- await expect(act(b,'set_friend_rules',{userId:a,version:next.version,adjustments:Object.fromEntries(next.config.habits.map(h=>[h.id,{...h.xp}]))})).rejects.toThrow('No coin rules changed');
-});
 it('notifies the owner of a named goal privately once per week without sending push or allowing self gifts',async()=>{
  await act(a,'visit',{timezone:'America/Chicago'});
  const d={...empty(),mapping:{version:1,startedOn:'2026-10-19',habits:[{id:'reading',label:'Private reading',kind:'check',color:'blue',xp:{amount:3,basis:'entry'},goal:{target:1,maximum:false,from:'2026-10-19'}}],entries:{'2026-10-23':{reading:{kind:'check'}}}}};
@@ -163,24 +119,6 @@ it('notifies the owner of a named goal privately once per week without sending p
  now=new Date('2026-10-26T16:00:00Z');d.mapping.entries['2026-10-26']={reading:{kind:'check'}};await save(a,d);
  expect((await dash(a)).notifications.filter(n=>n.kind==='goal_self')).toHaveLength(2);
 });
-it('allows confirming unchanged initial rules once, carries the starting rates into next week, and prevents no-op spam afterward',async()=>{
- await pair();const rules=(await dash(b)).bestFriendRules;expect(rules.needsApproval).toBe(true);
- await act(b,'set_friend_rules',{userId:a,version:rules.version,adjustments:Object.fromEntries(rules.config.habits.map(h=>[h.id,h.xp]))});
- const next=(await dash(b)).bestFriendRules;expect(next.needsApproval).toBe(false);expect((await service.policy(a)).periods.at(-1).config.habits[0].xp.amount).toBe(10);
- await expect(act(b,'set_friend_rules',{userId:a,version:next.version})).rejects.toThrow('No coin rules changed');
- now=new Date('2026-11-02T16:00:00Z');expect((await dash(b)).bestFriendRules.config.habits[0].xp.amount).toBe(10);
-});
-it('offers original starting rates rather than zero when a new agreement has not yet been confirmed',async()=>{
- await pair();now=new Date('2026-11-02T16:00:00Z');const rules=(await dash(b)).bestFriendRules;expect(rules.needsApproval).toBe(true);expect(rules.config.habits[0].xp.amount).toBe(10);
- await act(b,'set_friend_rules',{userId:a,version:rules.version});expect((await service.policy(a)).periods.at(-1).config.habits[0].xp.amount).toBe(10);
-});
-it('uses approved goals for notifications until the friend confirms a draft, preserving earlier weeks',async()=>{
- await act(a,'visit',{timezone:'America/Chicago'});await pair();let rules=(await dash(b)).bestFriendRules;await act(b,'set_friend_rules',{userId:a,version:rules.version,adjustments:{'tennis-test':{amount:9}}});
- const {inflateRecords}=await import('./coin-config.js');const rows=(await db.query('select record_key,value,deleted from eldinos_account_records where user_id=$1',[a])).rows;const d=inflateRecords(rows)['checkly-data-v1'];d.mapping.habits[0].goal.target=1;d.mapping.entries['2026-10-23']={'tennis-test':{kind:'check'}};await save(a,d);
- expect((await dash(a)).notifications.filter(n=>n.kind==='goal_self')).toHaveLength(0);
- rules=(await dash(b)).bestFriendRules;await act(b,'set_friend_rules',{userId:a,version:rules.version});
- expect((await dash(a)).notifications.filter(n=>n.kind==='goal_self')).toHaveLength(1);expect((await service.policy(a)).legacy.habits[0].goal.target).toBe(5);
-});
 it('adds archive dates to old records once without changing earlier history or existing policy',async()=>{
  const {socialMigration}=await import('./social-service.js');const {inflateRecords}=await import('./coin-config.js');
  const rows=(await db.query('select record_key,value,deleted from eldinos_account_records where user_id=$1',[a])).rows;const d=inflateRecords(rows)['checkly-data-v1'];d.mapping.habits[0].archived=true;await save(a,d);
@@ -191,27 +129,6 @@ it('adds archive dates to old records once without changing earlier history or e
 it('uses elapsed days for a current daily-average goal while withholding maximum goals until completion',async()=>{
  const {achievedGoals}=await import('./coin-config.js');const d={mapping:{version:1,startedOn:'2026-10-19',habits:[{id:'sleep',kind:'sleep',label:'Sleep',goal:{target:480,maximum:false,from:'2026-10-19'}},{id:'phone',kind:'phone',label:'Phone',goal:{target:240,maximum:true,from:'2026-10-19'}}],entries:Object.fromEntries([19,20,21,22,23].map(day=>[`2026-10-${day}`,{sleep:{kind:'sleep',nightMinutes:480,dayMinutes:0}}]))}};
  expect(achievedGoals(d,'2026-10-19','2026-10-23')).toEqual(['sleep']);expect(achievedGoals(d,'2026-10-19','2026-10-25',true)).toEqual(['phone']);
-});
-it('syncs owner-controlled hourly rules and goals while a partner can edit only monetary amounts',async()=>{
- await act(a,'visit',{timezone:'America/Chicago'});await pair();let rules=(await dash(b)).bestFriendRules;
- await act(b,'set_friend_rules',{userId:a,version:rules.version,adjustments:{'tennis-test':{amount:10}}});
- const {inflateRecords}=await import('./coin-config.js');
- const rows=(await db.query('select record_key,value,deleted from eldinos_account_records where user_id=$1',[a])).rows;
- const data=inflateRecords(rows)['checkly-data-v1'];
- now=new Date('2026-10-27T16:00:00Z');
- data.mapping.habits[0]={...data.mapping.habits[0],kind:'duration',previousKinds:['check'],rulesFrom:'2026-10-26',xp:{amount:999,basis:'hour',weeklyCap:80,threshold:{comparison:'over',minutes:30}},previousGoals:[{target:5,maximum:false,from:'2026-10-19',until:'2026-10-26'}],goal:{target:120,maximum:false,from:'2026-10-26'}};
- data.mapping.entries={'2026-10-20':{'tennis-test':{kind:'check'}},'2026-10-27':{'tennis-test':{kind:'duration',minutes:120}}};
- await save(a,data);
- expect((await dash(a)).notifications.some(n=>n.kind==='goal_self')).toBe(true);
- rules=(await dash(b)).bestFriendRules;
- expect(rules.config.habits[0]).toMatchObject({kind:'duration',goal:{target:120},xp:{amount:10,basis:'hour',weeklyCap:80,threshold:{minutes:30}}});
- await act(b,'set_friend_rules',{userId:a,version:rules.version,adjustments:{'tennis-test':{amount:-20,basis:'entry',weeklyCap:null,threshold:null}}});
- const policy=await service.policy(a);
- expect(policy.periods.at(-1).config.habits[0].xp).toEqual({amount:-20,basis:'hour',weeklyCap:80,threshold:{comparison:'over',minutes:30}});
- const {ledgerWallet}=await import('../shared/coin-ledger.js');
- expect(ledgerWallet(data,'2026-10-27',policy).earned).toBe(-30);
- expect((await dash(a)).notifications.filter(n=>n.kind==='rules_changed')[0].ruleChanges).toEqual(['Tennis: 10 coins → -20 coins']);
- expect(policy.legacy.habits[0]).toMatchObject({kind:'check',goal:{target:5},xp:{amount:10,basis:'entry'}});
 });
 
 it('announces new badge levels only to accepted friends and never repeats a regained level',async()=>{
@@ -320,4 +237,35 @@ it('serves compact summaries after unrelated writes and refreshes them after a t
  expect(summaryReads.every(r=>!r.hit)).toBe(true);
  const [{last_visit}]=(await db.query('select last_visit::text from myspace_profiles where user_id=$1',[a])).rows;
  expect(last_visit).toBe('2026-10-23');
+});
+
+it('keeps best-friend status without creating coin approvals or exposing tracker configurations',async()=>{
+ await pair();
+ expect((await dash(a)).bestFriend.username).toBe('bob');
+ expect((await dash(b)).bestFriend.username).toBe('alice');
+ expect((await dash(b)).bestFriendRules).toBeNull();
+ expect((await dash(a)).proposals).toEqual([]);
+ expect(await service.policy(a)).toBeNull();
+ expect((await db.query('select * from myspace_coin_proposals')).rows).toEqual([]);
+ await act(a,'best_leave');expect((await dash(a)).friends[0].status).toBe('accepted');
+ await act(a,'best_request',{userId:b});await act(b,'best_accept',{id:(await dash(b)).bestRequests[0].id});
+ await act(a,'friend_remove',{id:(await dash(a)).friends[0].id});
+ expect((await dash(b)).bestFriend).toBeNull();expect((await dash(b)).friends).toEqual([]);
+});
+it('rejects retired coin actions through the service and database for owners, friends and third parties',async()=>{
+ await pair();
+ for(const action of ['set_friend_rules','propose_rules','review_rules']){
+  for(const id of [a,b,c])await expect(act(id,action,{userId:a,adjustments:{'tennis-test':{amount:999}}})).rejects.toThrow('removed');
+  await expect(db.query('select myspace_social_action($1,$2,$3::jsonb)',[b,action,JSON.stringify({userId:a})])).rejects.toThrow('removed');
+ }
+ expect(await service.policy(a)).toBeNull();
+ expect((await dash(a)).notifications.filter(n=>n.kind==='rules_changed')).toEqual([]);
+});
+it('retains historical policies without activating scheduled approvals or revealing them to friends',async()=>{
+ await pair();const config={habits:[],goalPlans:[],coinBonusPlans:[]};
+ const periods=[{from:'2026-10-19',config,reviewer:b}];
+ await db.query('insert into myspace_coin_controls(user_id,starts_on,legacy,periods) values($1,$2,$3::jsonb,$4::jsonb)',[a,'2026-10-19',JSON.stringify(config),JSON.stringify(periods)]);
+ const before=await service.policy(a);await dash(a);await dash(b);
+ expect(await service.policy(a)).toEqual(before);expect((await dash(b)).bestFriendRules).toBeNull();
+ await act(a,'best_leave');expect(await service.policy(a)).toEqual(before);
 });

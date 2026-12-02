@@ -10,7 +10,7 @@ import {currentFriendConfig} from '../server/friend-rules.js';
 import {reviewConfig} from '../shared/coin-config.js';
 import {ledgerWallet} from '../shared/coin-ledger.js';
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();setAccountScope('guest');});
-it('lets an owner change coaching to hourly without changing the approved amount, losing old logs or rewriting completed weeks',()=>{
+it('stores owner coin edits separately while keeping historical approved earnings and logs',()=>{
  vi.useFakeTimers();vi.setSystemTime(new Date('2026-10-27T12:00:00'));
  const values=new Map();vi.stubGlobal('localStorage',{getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>values.set(k,v)});vi.stubGlobal('window',new EventTarget());setAccountScope('test');
  const h:Habit={id:'coaching',kind:'check',label:'Coaching',color:'pink',xp:{amount:999,basis:'entry'}};
@@ -20,7 +20,7 @@ it('lets an owner change coaching to hourly without changing the approved amount
  const d={...empty(),mapping:{version:1 as const,startedOn:'2026-10-19',habits:[h],entries:{'2026-10-20':{coaching:{kind:'check' as const}}}}};
  const goals=trackerGoals(d,h,false),saved=saveTrackerSettings(d,h,h.label,{amount:500,basis:'hour'},goals,goals,false,'2026-10-27',undefined,'duration');
  expect(validate(saved)).toBe(true);expect(saved.mapping!.entries).toEqual(d.mapping.entries);
- expect(saved.mapping!.habits![0]).toMatchObject({kind:'duration',previousKinds:['check'],rulesFrom:'2026-10-26',xp:{amount:10,basis:'hour'}});
+ expect(saved.mapping!.habits![0]).toMatchObject({kind:'duration',previousKinds:['check'],rulesFrom:'2026-10-26',xp:{amount:500,basis:'hour'}});
  expect(coinDataForWeek(saved,'2026-10-19',policy).mapping!.habits![0].xp).toEqual({amount:10,basis:'entry'});
  saved.mapping=setMappingEntry(saved.mapping!,'2026-10-27','coaching',{kind:'duration',minutes:150});
  expect(displayCoinData(saved).mapping!.habits![0].xp).toEqual({amount:10,basis:'hour'});
@@ -56,4 +56,22 @@ it('keeps a previous hourly week intact when the tracker is changed back to a ch
  const policy={starts_on:'2026-10-26',legacy:cfg,periods:[{from:'2026-10-26',config:cfg,reviewer:'friend'}]};
  const data={...empty(),mapping:{version:1 as const,startedOn:'2026-10-26',habits:[h],entries:{'2026-10-27':{coach:{kind:'duration' as const,minutes:150}},'2026-11-02':{coach:{kind:'check' as const}}}}};
  expect(pointsHistory(data.mapping,'2026-11-02',policy).map(w=>w.total)).toEqual([25,10]);
+});
+it('lets the owner set rates and bonuses after retirement while preserving completed weeks',async()=>{
+ const values=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>values.set(k,v)});vi.stubGlobal('window',new EventTarget());setAccountScope('test');
+ vi.useFakeTimers();vi.setSystemTime(new Date('2026-12-02T12:00:00'));
+ const h:Habit={id:'run',kind:'duration',label:'Run',color:'blue',xp:{amount:2,basis:'hour'}};
+ const cfg={habits:[{...h,xp:{amount:10,basis:'hour' as const}}],goalPlans:[],coinBonusPlans:[{id:'old',from:'1900-01-01',goal:3,record:20}]};
+ const policy={starts_on:'2026-11-23',legacy:cfg,periods:[{from:'2026-11-23',config:cfg,reviewer:'friend'},{from:'2026-12-07',config:{...cfg,habits:[]},reviewer:'friend'}]};cacheCoinPolicy(policy);
+ const d={...empty(),mapping:{version:1 as const,startedOn:'2026-11-23',habits:[h],entries:{'2026-11-24':{run:{kind:'duration' as const,minutes:60}},'2026-12-01':{run:{kind:'duration' as const,minutes:60}}}}};
+ const goals=trackerGoals(d,h,false);
+ const saved=saveTrackerSettings(d,h,h.label,{amount:7,basis:'hour'},goals,goals,false,'2026-12-02');
+ expect(displayCoinData(saved).mapping!.habits![0].xp!.amount).toBe(7);
+ expect(coinDataForWeek(saved,'2026-11-23',policy).mapping!.habits![0].xp!.amount).toBe(10);
+ expect(coinDataForWeek(saved,'2026-12-07',policy).mapping!.habits![0].xp!.amount).toBe(7);
+ expect(pointsHistory(saved.mapping,'2026-12-02',policy).map(w=>w.total)).toEqual([10,7]);
+ const {saveBonusPlan,bonusPlanAt}=await import('./coinBonuses');
+ const withBonuses=saveBonusPlan(saved,8,15,bonusPlanAt(saved), '2026-12-02');
+ expect(coinDataForWeek(withBonuses,'2026-11-30',policy).coinBonusPlans?.at(-1)).toMatchObject({goal:8,record:15});
+ expect(coinDataForWeek(withBonuses,'2026-11-23',policy).coinBonusPlans).toEqual(cfg.coinBonusPlans);
 });
