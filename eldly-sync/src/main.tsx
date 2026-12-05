@@ -4,9 +4,7 @@ import TaskColorSettings from './components/TaskColorSettings';
 import {popularTaskColors,taskColorHex,rememberTaskColor,setTaskColor,type TaskColor} from './taskColors';
 import DailyAppShortcut from './components/DailyAppShortcut';
 import SiteAnalytics from './components/SiteAnalytics';
-import {useContext} from "react";
-import {ProfileContext} from "./profileContext";
-import ProfileAvatar from "./components/ProfileAvatar";
+import HomePage from "./components/HomePage";
 import { isPersonalOwner, canUseJournal, accountHomeName } from "./accountScope";
 import AccountBoundary from "./components/AccountBoundary";
 import { TaskDragArea, TaskDropDay, DraggableTask } from "./components/TaskDrag";
@@ -36,8 +34,6 @@ import {
   ArrowDown,
   Download,
   Upload,
-  Cloud,
-  History,
 } from "lucide-react";
 import { motion, MotionConfig, AnimatePresence, animate, useMotionValue, useTransform } from "motion/react";
 import {
@@ -935,7 +931,6 @@ function currentDestination(): Destination {
   return destinations.some((d) => d.id === hash) ? hash as Destination : "home";
 }
 function App() {
-  const profileAvatar=useContext(ProfileContext);
   const [destination, setDestination] = useState<Destination>(currentDestination);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -951,29 +946,35 @@ function App() {
     }
   }, [destination]);
   const goHome = () => { window.location.hash = ""; };
-  if (destination === "checkly") return <Checklist onHome={goHome} />;
-  if (destination === "mapping") return <MappingPage onHome={goHome} />;
-  if (destination === "progress") return <ProgressPage onHome={goHome} />;
-  if (destination === "journal") return <JournalPage onHome={goHome} />;
+  const navigation = ([
+    { id: "home", title: "Home", href: "#" },
+    { id: "checkly", title: "Check", href: "#checkly" },
+    { id: "mapping", title: "Track", href: "#trackly" },
+    { id: "progress", title: "Data", href: "#progress" },
+    { id: "journal", title: "Journal", href: "#journal" },
+  ] as const).filter(item => item.id !== "journal" || canUseJournal());
+  const renderDestination = () => {
+    if (destination === "checkly") return <Checklist onHome={goHome} />;
+    if (destination === "mapping") return <MappingPage onHome={goHome} />;
+    if (destination === "progress") return <ProgressPage onHome={goHome} />;
+    if (destination === "journal") return <JournalPage onHome={goHome} />;
+    return <HomePage headingRef={heading} />;
+  };
   return (
-    <main className="eldly-page">
-          <header className="eldly-heading">
-            <button className="eldly-recap-settings" aria-label="View recaps" onClick={() => window.dispatchEvent(new Event("eldly-open-recaps"))}><History size={20} /><span>Recaps</span></button>
-            <button className="eldly-cloud-settings" aria-label="Cloud sync settings" onClick={() => window.dispatchEvent(new Event("eldly-open-cloud-settings"))}><Cloud size={20} /></button>
-            <div className="eldly-brand"><ProfileAvatar style={profileAvatar} className="eldly-logo" size={86} label="Your portrait"/><h1 ref={heading} tabIndex={-1}>{accountHomeName()}<span aria-hidden="true">.</span></h1></div>
-
-          </header>
-          <nav className="eldly-grid" aria-label="Your apps">
-            {destinations.filter(d => d.id !== "journal" || canUseJournal()).map((d) => (
-              <a key={d.id} href={d.id === "mapping" ? "#trackly" : `#${d.id}`} className={`eldly-tile eldly-tile-${d.id}`}>
-                <span className="eldly-tile-icon"><AppIcon app={d.id} /></span>
-                <span className="eldly-tile-title">{d.title}</span>
-                {(d.id === "checkly" || d.id === "mapping") && <span className="eldly-tile-hint">{d.description}</span>}
-
-              </a>
-            ))}
-          </nav>
-    </main>
+    <div className="app-shell">
+      {renderDestination()}
+      <nav className="app-bottom-nav" aria-label="Main navigation">
+        <div className="app-bottom-nav-inner">
+          {navigation.map(({ id, title, href }) => (
+            <a key={id} href={href} className="app-bottom-nav-link"
+              aria-current={destination === id ? "page" : undefined}>
+              {id === "home" ? <Home size={23} strokeWidth={1.8} aria-hidden="true" /> : <AppIcon app={id} />}
+              <span>{title}</span>
+            </a>
+          ))}
+        </div>
+      </nav>
+    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<><SiteAnalytics/><AccountBoundary><CloudBoundary><App /><RecapDialog /></CloudBoundary></AccountBoundary></>);

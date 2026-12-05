@@ -1746,3 +1746,121 @@ input {
 .friend-celebration-choices{display:flex;gap:10px;flex-wrap:wrap;width:100%}.social-dialog .friend-celebration-choices .friend-cheer-button{border:1px solid #bfa77b55;border-radius:14px;padding:11px 16px;justify-content:center;min-height:46px;font-size:13px}.friend-celebration-choices>button{flex:1;white-space:nowrap}
 
 .social-friend{display:flex;align-items:center;gap:12px;padding:8px 0}.social-dialog .social-friend-profile{display:flex;align-items:center;gap:12px;flex:1;min-width:0;justify-content:flex-start;border:0;background:transparent;padding:4px 0;text-align:left}.social-friend-profile span{font-size:13px;overflow-wrap:anywhere}.social-dialog .social-friend>button:last-child{border:0;background:transparent;color:#a99e8a}
+
+/* Shared navigation, with room for the existing account and coin controls. */
+:root { --app-nav-height: calc(82px + env(safe-area-inset-bottom, 0px)); }
+.app-shell { min-height: 100dvh; padding-bottom: calc(var(--app-nav-height) + 76px); }
+.app-shell > :is(.eldly-page, .mapping-page, .progress-page) { padding-bottom: 32px; }
+.app-shell .note-page { padding-bottom: 32px; }
+.app-shell .daily-app-shortcut { display: none; }
+.app-bottom-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 95;
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  background: #1d1f1b;
+  border-top: 1px solid #d8bc7426;
+  box-shadow: 0 -8px 30px #00000020;
+}
+.app-bottom-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 6px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+.app-bottom-nav-link {
+  flex: 1;
+  max-width: 100px;
+  min-width: 0;
+  min-height: 65px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  color: #b9bcb0;
+  text-decoration: none;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 550;
+  touch-action: manipulation;
+  transition: background .16s, color .16s, border-color .16s;
+}
+.app-bottom-nav-link:hover { background: #ffffff06; color: #ecebe2; }
+.app-bottom-nav-link > .eldly-app-icon { width: 26px; height: 26px; }
+.app-bottom-nav-link[aria-current="page"] {
+  color: #e8cd8d;
+  background: linear-gradient(145deg, #4a422c, #332f24);
+  border-color: #d8bc7440;
+  box-shadow: inset 0 1px 0 #f5dda512;
+}
+.app-bottom-nav-link:focus-visible { outline: 2px solid #d8bc74; outline-offset: 2px; }
+body:has(.app-bottom-nav) .account-control {
+  bottom: calc(var(--app-nav-height) + 12px);
+  max-width: calc(100vw - 28px);
+  flex-wrap: wrap;
+}
+body:has(.app-bottom-nav) :is(.notice, .app-update) { bottom: calc(var(--app-nav-height) + 72px); }
+body:has(.journal-fullscreen) .app-bottom-nav { display: none; }
+@media (prefers-reduced-motion: reduce) { .app-bottom-nav-link { transition: none; } }
+
+/* A personal landing page; the bottom bar handles navigation. */
+.home-page {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: max(40px, env(safe-area-inset-top, 0px)) 24px 24px;
+}
+.home-identity { text-align: center; margin-bottom: 36px; }
+.home-date { color: #a7aa9e; font-size: 12px; margin-bottom: 24px; }
+.home-identity > .profile-portrait { display: block; margin: 0 auto 12px; }
+.home-identity h1 {
+  color: #f2f2ed;
+  font-size: clamp(32px, 7vw, 48px);
+  font-weight: 650;
+  letter-spacing: -.05em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+.home-identity h1:focus { outline: none; }
+.home-identity h1 > span { color: #d8bc74; }
+.home-identity > p:last-child { color: #a7aa9e; font-size: 14px; line-height: 1.5; }
+.home-rhythm { border-top: 1px solid #ffffff12; padding-top: 22px; }
+.home-rhythm-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.home-rhythm-heading h2 { font-size: 16px; font-weight: 550; letter-spacing: -.02em; }
+.home-streak { display: inline-flex; align-items: center; gap: 7px; color: #e6cc94; font-size: 13px; }
+.home-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 22px 0 18px; }
+.home-week-day { display: flex; align-items: center; flex-direction: column; gap: 10px; color: #a7aa9e; font-size: 11px; }
+.home-week-day i { display: block; width: 22px; height: 22px; border: 1px solid #646c535c; border-radius: 50%; background: #252820; }
+.home-week-day.is-recorded i { background: #a9c592; border-color: #c4d8af; box-shadow: inset 0 1px #efffe830; }
+.home-week-day[aria-current="date"] { color: #e7cc91; font-weight: 650; }
+.home-week-day[aria-current="date"] i { outline: 1px solid #c5aa70; outline-offset: 4px; }
+.home-week-day.is-future { color: #777c70; }
+.home-week-day.is-future i { background: transparent; border-style: dashed; }
+.home-week-day small { font-size: 11px; }
+.home-rhythm-note { color: #a7aa9e; font-size: 12px; line-height: 1.6; }
+.home-recap {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 13px;
+  margin-top: 26px;
+  padding: 20px 0;
+  border-top: 1px solid #ffffff12;
+  border-bottom: 1px solid #ffffff12;
+  color: #d7c59e;
+  text-align: left;
+}
+.home-recap-icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; background: #d8bc7410; border-radius: 12px; }
+.home-recap > span:nth-child(2) { flex: 1; min-width: 0; }
+.home-recap strong { display: block; color: #e8e8e0; font-size: 14px; font-weight: 550; line-height: 1.4; }
+.home-recap small { display: block; color: #a7aa9e; font-size: 11px; line-height: 1.5; margin-top: 5px; }
+.home-recap > svg { flex-shrink: 0; transition: transform .15s; }
+.home-recap:hover > svg { transform: translateX(3px); }
+.home-data-error { font-size: 13px; color: #efb1a5; line-height: 1.6; }
+@media (min-width: 700px) { .home-page { padding-top: 60px; } }
+@media (prefers-reduced-motion: reduce) { .home-recap > svg { transition: none; } }
