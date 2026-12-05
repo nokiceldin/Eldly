@@ -21,7 +21,6 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
     const day = add(monday(today), index);
     return { day, recorded: day <= today && Object.values(data.entries[day] || {}).some(trackedEntry) };
   });
-  const activeDays = days.filter(day => day.recorded).length;
   let goalSummary: { achieved: number; total: number } | null = null;
   if (!error) {
     try {
@@ -57,7 +56,6 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
             </div>
           ))}
         </div>
-        <p className="home-rhythm-note">{activeDays ? `${activeDays} ${activeDays === 1 ? 'day' : 'days'} of showing up this week.` : 'Small steps count. Your next one starts today.'}</p>
       </section>}
 
       <p className="home-goal-summary">{goalSummary ? <><strong>{goalSummary.achieved} of {goalSummary.total}</strong> goals achieved this week</> : 'Goals unavailable right now.'}</p>
