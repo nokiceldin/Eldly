@@ -57,7 +57,7 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
         </div>
       </section>}
 
-      <p className="home-goal-summary">{goalSummary ? <><strong>{goalSummary.achieved} of {goalSummary.total}</strong> goals achieved this week</> : 'Goals unavailable right now.'}</p>
+      <p className="home-goal-summary">{goalSummary ? <><strong>{goalSummary.achieved}/{goalSummary.total}</strong> goals met this week</> : 'Goals unavailable right now.'}</p>
     </main>
   );
 }
