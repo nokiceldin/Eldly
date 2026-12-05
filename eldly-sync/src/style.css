@@ -1810,9 +1810,10 @@ body:has(.journal-fullscreen) .app-bottom-nav { display: none; }
 
 /* A personal landing page; the bottom bar handles navigation. */
 .home-page {
+  position: relative;
   max-width: 520px;
   margin: 0 auto;
-  padding: max(40px, env(safe-area-inset-top, 0px)) 24px 24px;
+  padding: max(80px, env(safe-area-inset-top, 0px)) 24px 24px;
 }
 .home-identity { text-align: center; margin-bottom: 36px; }
 .home-date { color: #a7aa9e; font-size: 12px; margin-bottom: 24px; }
@@ -1843,24 +1844,40 @@ body:has(.journal-fullscreen) .app-bottom-nav { display: none; }
 .home-week-day.is-future i { background: transparent; border-style: dashed; }
 .home-week-day small { font-size: 11px; }
 .home-rhythm-note { color: #a7aa9e; font-size: 12px; line-height: 1.6; }
-.home-recap {
-  display: flex;
-  width: 100%;
+.home-recap-corner {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: inline-flex;
   align-items: center;
-  gap: 13px;
-  margin-top: 26px;
-  padding: 20px 0;
-  border-top: 1px solid #ffffff12;
-  border-bottom: 1px solid #ffffff12;
-  color: #d7c59e;
-  text-align: left;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: #cbb788;
+  border-radius: 12px;
+  font-size: 12px;
 }
-.home-recap-icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; background: #d8bc7410; border-radius: 12px; }
-.home-recap > span:nth-child(2) { flex: 1; min-width: 0; }
-.home-recap strong { display: block; color: #e8e8e0; font-size: 14px; font-weight: 550; line-height: 1.4; }
-.home-recap small { display: block; color: #a7aa9e; font-size: 11px; line-height: 1.5; margin-top: 5px; }
-.home-recap > svg { flex-shrink: 0; transition: transform .15s; }
-.home-recap:hover > svg { transform: translateX(3px); }
+.home-recap-corner:hover { background: #d8bc7410; }
+.home-goal-summary { margin-top: 28px; padding-top: 22px; border-top: 1px solid #ffffff12; color: #a7aa9e; font-size: 14px; line-height: 1.6; }
+.home-goal-summary strong { color: #e6cc94; font-weight: 600; }
 .home-data-error { font-size: 13px; color: #efb1a5; line-height: 1.6; }
-@media (min-width: 700px) { .home-page { padding-top: 60px; } }
-@media (prefers-reduced-motion: reduce) { .home-recap > svg { transition: none; } }
+@media (min-width: 700px) {
+  .home-page { max-width: 760px; padding: 72px 32px 32px; }
+  .home-date { font-size: 14px; margin-bottom: 22px; }
+  .home-identity > .profile-portrait { width: 128px; height: 128px; margin-bottom: 18px; }
+  .home-identity h1 { font-size: 60px; }
+  .home-identity > p:last-child { font-size: 17px; }
+  .home-identity { margin-bottom: 38px; }
+  .home-rhythm { padding-top: 26px; }
+  .home-rhythm-heading h2 { font-size: 21px; }
+  .home-streak { font-size: 17px; gap: 9px; }
+  .home-streak > svg { width: 27px; height: 27px; }
+  .home-week { margin: 28px 0 24px; }
+  .home-week-day { font-size: 14px; gap: 13px; }
+  .home-week-day i { width: 32px; height: 32px; }
+  .home-week-day small { font-size: 14px; }
+  .home-rhythm-note { font-size: 15px; }
+  .home-recap-corner { right: 32px; font-size: 13px; }
+  .home-goal-summary { margin-top: 30px; padding-top: 24px; font-size: 18px; }
+}

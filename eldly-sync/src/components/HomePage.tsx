@@ -1,7 +1,10 @@
 import { useContext, type RefObject } from 'react';
-import { ChevronRight, History } from 'lucide-react';
+import { History } from 'lucide-react';
 import { ProfileContext } from '../profileContext';
-import { accountHomeName } from '../accountScope';
+import { accountHomeName, isPersonalOwner } from '../accountScope';
+import { load } from '../storage';
+import { weeklyGoals } from '../goals';
+import { personalWeekGoals } from '../personalRecaps';
 import { add, format, monday } from '../engine';
 import { useLocalDay } from '../useLocalDay';
 import { useMappingData } from '../useMappingData';
@@ -19,9 +22,20 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
     return { day, recorded: day <= today && Object.values(data.entries[day] || {}).some(trackedEntry) };
   });
   const activeDays = days.filter(day => day.recorded).length;
+  let goalSummary: { achieved: number; total: number } | null = null;
+  if (!error) {
+    try {
+      const stored = { ...load(), mapping: data };
+      const goals = (isPersonalOwner() ? weeklyGoals(stored, monday(today), today) : personalWeekGoals(stored, monday(today), today)).filter(goal => goal.eligible);
+      goalSummary = { achieved: goals.filter(goal => goal.met).length, total: goals.length };
+    } catch { /* Keep unavailable goal data distinct from zero goals. */ }
+  }
 
   return (
     <main className="home-page">
+      <button className="home-recap-corner" aria-label="View recaps" onClick={() => window.dispatchEvent(new Event('eldly-open-recaps'))}>
+        <History size={20} aria-hidden="true" /><span>Recaps</span>
+      </button>
       <header className="home-identity">
         <p className="home-date">{format(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
         <ProfileAvatar style={avatar} size={100} label="Your portrait" />
@@ -46,11 +60,7 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
         <p className="home-rhythm-note">{activeDays ? `${activeDays} ${activeDays === 1 ? 'day' : 'days'} of showing up this week.` : 'Small steps count. Your next one starts today.'}</p>
       </section>}
 
-      <button className="home-recap" onClick={() => window.dispatchEvent(new Event('eldly-open-recaps'))}>
-        <span className="home-recap-icon"><History size={22} aria-hidden="true" /></span>
-        <span><strong>A moment to look back</strong><small>Your weekly, monthly, and yearly recaps</small></span>
-        <ChevronRight size={18} aria-hidden="true" />
-      </button>
+      <p className="home-goal-summary">{goalSummary ? <><strong>{goalSummary.achieved} of {goalSummary.total}</strong> goals achieved this week</> : 'Goals unavailable right now.'}</p>
     </main>
   );
 }
