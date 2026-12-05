@@ -10,8 +10,8 @@ export function validRewards(d:Pick<Data,'rewards'|'rewardPurchases'|'mainReward
  const rewards=d.rewards??[],purchases=d.rewardPurchases??[];
  return (d.mainRewardId===undefined||typeof d.mainRewardId==='string')&&Array.isArray(rewards)&&Array.isArray(purchases)&&new Set(rewards.map(r=>r?.id)).size===rewards.length&&new Set(purchases.map(p=>p?.id)).size===purchases.length&&rewards.every(r=>r&&typeof r.id==='string'&&title(r.title)&&validCost(r.cost)&&(r.archived===undefined||typeof r.archived==='boolean'))&&purchases.every(p=>p&&typeof p.id==='string'&&typeof p.rewardId==='string'&&title(p.title)&&validCost(p.cost)&&typeof p.at==='string'&&Number.isFinite(Date.parse(p.at))&&(p.refunded===undefined||typeof p.refunded==='boolean'));
 }
-export function coinHistory(data:Pick<Data,'mapping'|'goalPlans'|'coinBonusPlans'>,today=localDay(),policy:CoinPolicy|null=readCoinPolicy()){
- return ledgerWeeks(data,today,policy);
+export function coinHistory(data:Pick<Data,'mapping'|'goalPlans'|'coinBonusPlans'>,today=localDay(),policy:CoinPolicy|null=readCoinPolicy(),hour=new Date().getHours()){
+ return ledgerWeeks(data,today,policy,hour);
 }
 export function coinStats(data:Pick<Data,'mapping'|'goalPlans'|'coinBonusPlans'>,today=localDay()){
  const weeks=coinHistory(data,today),completed=weeks.filter(w=>!w.current&&!w.partial);

@@ -1,4 +1,5 @@
 import {coinDataForWeek} from './coinControl';
+import { weeklyRecapReady } from "../shared/weekly-recap";
 import { personalGoalAt } from "./personalGoals";
 import { goalPlan } from "./goals";
 import { TRACKING_START } from "./tracking";
@@ -21,12 +22,15 @@ export function recapWindows(today = localDay()): RecapWindow[] {
 export function pendingRecaps(data: Data, today = localDay(), hour = new Date().getHours()) {
   const dates = [...Object.keys(data.mapping?.entries || {}), ...data.tasks.map(t => t.scheduled), ...data.routines.map(r => r.start)].sort();
   const first = dates[0] || data.mapping?.startedOn;
-  return recapWindows(today).filter(w => (w.period!=="week"||today!==add(w.range.to,1)||hour>=18) && !data.recapSeen?.[w.id] && first && w.range.to >= mappingStart(data.mapping||emptyMapping()));
+  return recapWindows(today).filter(w => (w.period!=="week"||weeklyRecapReady(w.range.to,today,hour)) && !data.recapSeen?.[w.id] && first && w.range.to >= mappingStart(data.mapping||emptyMapping()));
+}
+export function releasedRecapWindows(today: string, hour: number) {
+  return recapWindows(today).map(w => w.period === "week" && !weeklyRecapReady(w.range.to, today, hour) ? recapFor("week", add(w.range.from, -7)) : w);
 }
 export function buildRecap(data: Data, window: RecapWindow, today = localDay()) {
   const from = window.range.from < mappingStart(data.mapping||emptyMapping()) ? mappingStart(data.mapping||emptyMapping()) : window.range.from;
   const mapping = data.mapping || emptyMapping();
-  const metrics = getMetrics(mapping).map(metric => ({ metric, label: metricLabel(metric,mapping), current: metricStats(mapping, metric, window.range), previous: metricStats(mapping, metric, window.previous) }));
+  const metrics = getMetrics(mapping).map(metric => ({ metric, label: metricLabel(metric,mapping), current: metricStats(mapping, metric, window.range, "primary", today), previous: metricStats(mapping, metric, window.previous, "primary", today) }));
   const tasks = allTasks(data, window.range.to, today).filter(t => !t.deleted && ((t.scheduled >= from && t.scheduled <= window.range.to) || (t.completed && t.completed >= from && t.completed <= window.range.to)));
   const completed = tasks.filter(t => t.completed && t.completed >= from && t.completed <= window.range.to).length;
   const positives: string[] = [], attention: string[] = [];

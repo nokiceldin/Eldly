@@ -12,14 +12,14 @@ afterEach(()=>{vi.unstubAllGlobals();setAccountScope('guest');});
 it('freezes legacy rules, holds unapproved weeks at zero and uses only peer-approved rates and caps',()=>{
  const weeks=pointsHistory(data().mapping,'2026-11-09',policy);
  expect(weeks.map(w=>w.total)).toEqual([5,0,20,0]);expect(weeks[2].breakdown.fake).toBeUndefined();
- const coinWeeks=coinHistory(data(),'2026-11-09',policy);expect(coinWeeks[2]).toMatchObject({baseTotal:20,goalBonus:3,recordBonus:0,total:23});expect(coinWeeks[1].total).toBe(0);
+ const coinWeeks=coinHistory(data(),'2026-11-09',policy,18);expect(coinWeeks[2]).toMatchObject({baseTotal:20,goalBonus:3,recordBonus:0,total:23});expect(coinWeeks[1].total).toBe(0);
 });
 it('does not let self-edited goals, bonuses or new trackers bypass a rule approval',()=>{
  const d=data();d.mapping!.entries={'2026-11-02':{tennis:{kind:'check'},fake:{kind:'check'}}};
  const week=coinHistory(d,'2026-11-09',policy).find(w=>w.from==='2026-11-02');expect(week).toMatchObject({baseTotal:8,goalBonus:0,total:8});
 });
 it('keeps the policy separate from imported personal data and scoped to the signed-in account',()=>{
- cacheCoinPolicy(policy);expect(readCoinPolicy()).toEqual(policy);expect(coinWallet(data(),'2026-11-09').earned).toBe(28);
+ cacheCoinPolicy(policy);expect(readCoinPolicy()).toEqual(policy);expect(coinWallet(data(),'2026-11-10').earned).toBe(28);
  setAccountScope('account-b');expect(readCoinPolicy()).toBeNull();setAccountScope('guest');expect(readCoinPolicy()).toBeNull();setAccountScope('account-a');expect(readCoinPolicy()).toEqual(policy);
 });
 it('applies a later approval only to its future week, keeping prior coin totals unchanged',()=>{

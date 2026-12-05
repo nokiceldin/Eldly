@@ -43,7 +43,7 @@ export default function ProgressPage({ onHome }: { onHome: () => void }) {
   const requestedRange = period === "custom" && validRange ? custom : periodRange(period === "custom" ? "week" : period, anchor, data);
   const range = { ...requestedRange, from: requestedRange.from < mappingStart(data) ? mappingStart(data) : requestedRange.from };
   useEffect(() => { window.scrollTo({top:0,behavior:"instant"}); heading.current?.focus(); setHistoryLimit(31); }, [metric]);
-  const stats = useMemo(() => Object.fromEntries(metrics.map(metric => [metric, metricStats(data, metric, range)])) as Record<Metric, ReturnType<typeof metricStats>>, [data, range.from, range.to]);
+  const stats = useMemo(() => Object.fromEntries(metrics.map(metric => [metric, metricStats(data, metric, range, "primary", today)])) as Record<Metric, ReturnType<typeof metricStats>>, [data, range.from, range.to, today]);
   const loggedDays = Object.entries(data.entries).filter(([date, row]) => date >= range.from && date <= range.to && metrics.some(id => row[id])).length;
   const rangeLabel = `${format(range.from, { month: "short", day: "numeric", year: "numeric" })} – ${format(range.to, { month: "short", day: "numeric", year: "numeric" })}`;
   const details = data.entries[day];

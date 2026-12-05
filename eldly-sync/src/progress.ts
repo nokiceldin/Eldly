@@ -19,12 +19,12 @@ export function shiftPeriod(anchor: string, period: Period, direction: number) {
   if (period === "week") return add(anchor, 7 * direction);
   return localDay(new Date(d.getFullYear() + (period === "year" ? direction : 0), d.getMonth() + (period === "month" ? direction : 0), 1, 12));
 }
-export function metricValues(data: MappingData, metric: Metric, range: Range, dimension: "primary" | "pickups" = "primary") {
+export function metricValues(data: MappingData, metric: Metric, range: Range, dimension: "primary" | "pickups" = "primary", throughDay = localDay()) {
   const values: { date: string; value: number; secondary: number }[] = [];
   const trackerStart=data.habits?.find(h=>h.id===metric)?.startedOn||mappingStart(data);
   const start=trackerStart>mappingStart(data)?trackerStart:mappingStart(data);
-  const through = range.to < localDay() ? range.to : localDay();
-  // Blank elapsed days represent zero; future dates have not happened yet.
+  const through = range.to < throughDay ? range.to : throughDay;
+  // Blank tracking days represent zero.
   for (let date = range.from < start ? start : range.from; date <= through; date = add(date, 1)) {
     const entry = data.entries[date]?.[metric];
     let value = 0, secondary = 0;
@@ -38,25 +38,30 @@ export function metricValues(data: MappingData, metric: Metric, range: Range, di
   }
   return values;
 }
-export function metricStats(data: MappingData, metric: Metric, range: Range, dimension: "primary" | "pickups" = "primary") {
-  const values = metricValues(data, metric, range, dimension);
+export function metricStats(data: MappingData, metric: Metric, range: Range, dimension: "primary" | "pickups" = "primary", today = localDay()) {
+  const values = metricValues(data, metric, range, dimension, today);
   const total = values.reduce((sum, d) => sum + d.value + d.secondary, 0);
+  const last = values.at(-1);
+  const current = last?.date === today ? last : undefined;
+  const completedDays = values.length - (current ? 1 : 0);
+  const completedTotal = current ? total - current.value - current.secondary : total;
   const best = values.reduce<typeof values[number] | undefined>((best, d) => !best || d.value + d.secondary > best.value + best.secondary ? d : best, undefined);
-  return { days: values.length, total, average: values.length ? total / values.length : null, best, eightHourDays: metric === "sleep" ? values.filter(d => d.value + d.secondary >= 480).length : 0 };
+  return { days: values.length, total, average: completedDays ? completedTotal / completedDays : null, best, eightHourDays: metric === "sleep" ? values.filter(d => d.value + d.secondary >= 480).length : 0 };
 }
 export function chartSeries(data: MappingData, metric: Metric, range: Range, dimension: "primary" | "pickups" = "primary") {
   range = { ...range, from: range.from < mappingStart(data) ? mappingStart(data) : range.from };
   const length = diff(range.to, range.from) + 1;
   const group = length <= 45 ? "day" : length <= 180 ? "week" : length <= 1461 ? "month" : "year";
-  const values = metricValues(data, metric, range, dimension);
+  const today = localDay();
+  const average = group !== "day" && getHabits(data).find(h => h.id === metric)?.kind === "sleep";
+  const values = metricValues(data, metric, range, dimension, average ? add(today, -1) : today);
   const bins: { from: string; to: string; label: string; value: number | null; secondary: number; days: number; exampleDate?: string }[] = [];
   for (let start = range.from; start <= range.to;) {
     const d = parse(start);
     const end = group === "day" ? start : group === "week" ? add(start, 6) : group === "month" ? localDay(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12)) : `${d.getFullYear()}-12-31`;
     const to = end > range.to ? range.to : end;
     const rows = values.filter(row => row.date >= start && row.date <= to);
-    // Sleep always shows an average per elapsed day; other grouped metrics show totals.
-    const divisor = getHabits(data).find(h=>h.id===metric)?.kind === "sleep" ? rows.length || 1 : 1;
+    const divisor = average ? rows.length || 1 : 1;
     bins.push({ from: start, to, label: group === "year" ? start.slice(0, 4) : group === "month" ? format(start, { month: "short" }) : format(start, { month: "short", day: "numeric" }), value: rows.length ? rows.reduce((s, r) => s + r.value, 0) / divisor : null, secondary: rows.reduce((s, r) => s + r.secondary, 0) / divisor, days: rows.length, exampleDate: rows[0]?.date });
     start = add(to, 1);
   }

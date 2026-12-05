@@ -26,10 +26,10 @@ it('compares record weeks using tracking plus goal coins, excluding the record p
  const d=data();d.mapping.habits=[{...h,goal:{target:2,maximum:false,from:'2026-10-26'},previousGoals:[{target:1,maximum:false,from:'2026-10-19',until:'2026-10-26'}]} as any];
  d.mapping.entries['2026-10-26'].run={kind:'check'};
  // Same base, fewer goal coins is not a record.
- expect(coinHistory(d,'2026-11-02',null)[1].recordBonus).toBe(0);
+ expect(coinHistory(d,'2026-11-02',null,18)[1].recordBonus).toBe(0);
  const more={...d,coinBonusPlans:[{id:'a',from:'2026-10-19',goal:3,record:20},{id:'b',from:'2026-10-26',goal:10,record:20}],mapping:{...d.mapping,habits:[h]}};
- const weeks=coinHistory(more,'2026-11-02',null);expect(weeks[1]).toMatchObject({baseTotal:5,recordScore:15,recordBonus:20});
- expect(coinStats(more,'2026-11-02').best?.from).toBe('2026-10-26');
+ const weeks=coinHistory(more,'2026-11-02',null,18);expect(weeks[1]).toMatchObject({baseTotal:5,recordScore:15,recordBonus:20});
+ expect(coinStats(more,'2026-11-03').best?.from).toBe('2026-10-26');
 });
 it('does not invent a target before creation or drop a removed target from its past week',()=>{
  setAccountScope('guest');vi.useFakeTimers();vi.setSystemTime(new Date('2026-11-02T12:00:00'));
@@ -42,7 +42,7 @@ it('does not invent a target before creation or drop a removed target from its p
 it('counts missing days only after a new tracker begins and preserves legacy tracker starts',()=>{
  vi.useFakeTimers();vi.setSystemTime(new Date('2026-10-28T12:00:00'));
  const d=data().mapping;d.habits=[{...h,startedOn:'2026-10-26'} as any];
- expect(metricStats(d,'run',{from:'2026-10-19',to:'2026-10-28'})).toMatchObject({days:3,total:1,average:1/3});
+ expect(metricStats(d,'run',{from:'2026-10-19',to:'2026-10-28'})).toMatchObject({days:3,total:1,average:1/2});
  expect(canTrack(d,'run','2026-10-25','2026-10-28')).toBe(false);
  expect(canTrack(d,'run','2026-10-29','2026-10-28')).toBe(false);
  expect(canTrack(d,'run','2026-10-26','2026-10-28')).toBe(true);

@@ -40,13 +40,14 @@ export function weeklyGoals(data: Data, start: string, today = localDay()) {
   const mapping = data.mapping || emptyMapping();
   return GOALS.filter(goal=>(!mapping.habits||mapping.habits.some(h=>h.id===goal.habit))&&!archivedForWeek(mapping.habits?.find(h=>h.id===goal.habit),from)).map(goal => {
     const target = plan?.targets[goal.id] ?? goal.target;
-    const stats = goal.mode === "days" ? null : metricStats(mapping, goal.habit as Metric, { from, to });
+    const stats = goal.mode === "days" ? null : metricStats(mapping, goal.habit as Metric, { from, to }, "primary", today);
     const actual = goal.mode === "days" ? Object.entries(mapping.entries).filter(([date,row]) => {
       const entry=row[goal.habit];
       return date >= from && date <= to && date <= today && !!entry && (entry.kind !== "duration" || entry.minutes > 0);
     }).length : goal.mode === "average" ? stats?.average ?? 0 : stats?.total ?? 0;
-    const met = goal.maximum ? actual <= target : actual >= target;
-    return { ...goal, actual, target, met, eligible: !!plan, complete: to < today, from, to };
+    const hasActual = goal.mode !== "average" || stats?.average != null;
+    const met = hasActual && (goal.maximum ? actual <= target : actual >= target);
+    return { ...goal, actual, target, hasActual, met, eligible: !!plan, complete: to < today, from, to };
   });
 }
 export function goalHistory(data: Data, range: Range, today = localDay()) {

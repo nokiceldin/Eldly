@@ -15,9 +15,6 @@ export default function Soundtrack({children}:{children:ReactNode}) {
   if(!enabled||quiet)return;
   const audio=player.current;
   if(!audio)return;
-  // The playback asset already omits the intro, including when looping.
-  audio.src='/myspace-soundtrack-no-intro.mp3';
-  audio.preload='metadata';
   let pending=false,disposed=false;
   const play=()=>{
    if(disposed||pending||!audio.paused)return;
@@ -36,7 +33,8 @@ export default function Soundtrack({children}:{children:ReactNode}) {
    navigator.serviceWorker?.removeEventListener('controllerchange',recover);
    window.removeEventListener('pointerdown',play);
    window.removeEventListener('keydown',play);
-   audio.pause();audio.removeAttribute('src');audio.load();
+   // Keep the loaded track and its position when music is switched off.
+   audio.pause();
   };
  },[enabled,quiet]);
  function toggle(){
@@ -46,5 +44,5 @@ export default function Soundtrack({children}:{children:ReactNode}) {
   setEnabled(next);
  }
  // Player stays mounted while profile controls open and close.
- return <SoundtrackContext.Provider value={{enabled,toggle}}><audio ref={player} loop preload="metadata" aria-hidden="true"/>{children}</SoundtrackContext.Provider>;
+ return <SoundtrackContext.Provider value={{enabled,toggle}}><audio ref={player} src="/myspace-soundtrack-no-intro.mp3" loop preload="metadata" aria-hidden="true"/>{children}</SoundtrackContext.Provider>;
 }

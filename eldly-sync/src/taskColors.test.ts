@@ -29,3 +29,16 @@ it('preserves colors and preferences through sync/backup and does not recolor ta
  expect(validate({...data,tasks:[{...task,color:'url(evil)'}]})).toBe(false);
  expect(validate({...data,taskColorSettings:{enabled:['unknown']}})).toBe(false);
 });
+
+it('groups by color, promotes completions, and regroups edited colors',()=>{
+ const day=task.scheduled;
+ const rows:Task[]=[{...task,id:'red',color:'red',order:0},{...task,id:'green',color:'green',order:1},{...task,id:'blue1',color:'blue',order:2},{...task,id:'blue2',color:'blue',order:3},{...task,id:'plain',color:undefined,order:4}];
+ const data={...empty(),tasks:rows};
+ const ids=(d:typeof data)=>onDay(d,day,day).map(t=>t.id);
+ expect(ids(data)).toEqual(['plain','blue1','blue2','green','red']);
+ const done=saveTask(data,{...rows[0],completed:day});
+ expect(ids(done)).toEqual(['red','plain','blue1','blue2','green']);
+ expect(ids(saveTask(done,rows[0]))).toEqual(ids(data));
+ expect(ids(setTaskColor(data,rows[0],'blue'))).toEqual(['plain','red','blue1','blue2','green']);
+ expect(data.tasks).toEqual(rows);
+});

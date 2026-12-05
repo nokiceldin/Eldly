@@ -1,3 +1,4 @@
+import { onWeeklyRecapRelease } from '../weeklyRecapTimer';
 import RecapPicker from './RecapPicker';
 import {personalRecommendations,schedulePersonalGoal} from '../personalRecaps';
 import PersonalWeeklyStory from './PersonalWeeklyStory';
@@ -12,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { add, monday, format, localDay, type Data } from "../engine";
 import { humanValue } from "../progress";
-import { recapFor, buildRecap, pendingRecaps, recapWindows, type RecapWindow } from "../recaps";
+import { recapFor, buildRecap, pendingRecaps, releasedRecapWindows, type RecapWindow } from "../recaps";
 import { initialGoalPlan, goalHistory, goalValueLabel, weeklyGoals, goalRecommendations, applyGoalRecommendation } from "../goals";
 import { load, persist } from "../storage";
 import { LOCAL_EVENT, REMOTE_EVENT } from "../sync/local";
@@ -28,7 +29,7 @@ export default function RecapDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const refresh = () => { try { const latest = load(); if (isPersonalOwner()&&!latest.goalPlans?.length) { persist({ ...latest, goalPlans: [initialGoalPlan(latest)] }); } setData(load()); setToday(localDay());setHour(new Date().getHours()); } catch { /* Existing save errors are displayed by the app. */ } };
-    const open = () => { refresh(); const windows=recapWindows(localDay()).filter(w=>w.range.to>=mappingStart(load().mapping||emptyMapping()));setManual(windows);setEmptyOpen(windows.length===0); };
+    const open = () => { refresh(); const windows=releasedRecapWindows(localDay(),new Date().getHours()).filter(w=>w.range.to>=mappingStart(load().mapping||emptyMapping()));setManual(windows);setEmptyOpen(windows.length===0); };
     refresh();
     window.addEventListener(COIN_CONTROL_EVENT,refresh);window.addEventListener(LOCAL_EVENT, refresh);
     window.addEventListener(REMOTE_EVENT, refresh);
@@ -36,7 +37,8 @@ export default function RecapDialog() {
     window.addEventListener("focus", refresh);
     window.addEventListener("eldly-open-recaps", open);
     const timer = window.setInterval(refresh, 60000);
-    return () => { window.clearInterval(timer); window.removeEventListener(COIN_CONTROL_EVENT,refresh);window.removeEventListener(LOCAL_EVENT, refresh); window.removeEventListener(REMOTE_EVENT, refresh); window.removeEventListener("storage", refresh); window.removeEventListener("focus", refresh); window.removeEventListener("eldly-open-recaps", open); };
+    const stopReleaseTimer = onWeeklyRecapRelease(refresh);
+    return () => { stopReleaseTimer(); window.clearInterval(timer); window.removeEventListener(COIN_CONTROL_EVENT,refresh);window.removeEventListener(LOCAL_EVENT, refresh); window.removeEventListener(REMOTE_EVENT, refresh); window.removeEventListener("storage", refresh); window.removeEventListener("focus", refresh); window.removeEventListener("eldly-open-recaps", open); };
   }, []);
   const queue = data ? manual ?? pendingRecaps(data, today, hour) : [];
   const current = queue[0];
@@ -60,7 +62,7 @@ export default function RecapDialog() {
   const range = (r: { from: string; to: string }) => `${format(r.from, { month: "short", day: "numeric", year: "numeric" })} – ${format(r.to, { month: "short", day: "numeric", year: "numeric" })}`;
   return <dialog ref={dialog} className={`recap-dialog ${recap.period === "week" ? "recap-weekly" : ""}`} aria-labelledby="recap-title" onCancel={e => { e.preventDefault(); dismiss(); }}>
     <header className="recap-heading"><div><span className="recap-eyebrow">{labels[recap.period]} recap</span><h1 id="recap-title">{recap.period === "week" ? "Your week" : recap.period === "month" ? "Your month" : "Your year"}</h1><p>{range({ ...recap.range, from: recap.range.from < start ? start : recap.range.from })}</p></div><button aria-label="Close recap" onClick={dismiss}><X size={22} /></button></header>
-    {manual&&<RecapPicker current={recap} start={start} today={today} select={w=>setManual([w])}/>}
+    {manual&&<RecapPicker current={recap} start={start} today={today} hour={hour} select={w=>setManual([w])}/>}
 
     {recap.period === "week" && data && <CoinRecap data={data} from={recap.range.from} today={today}/>}
     {recap.period === "week" && data && !personal && <WeeklyRecap data={data} recap={recap} today={today}/>}

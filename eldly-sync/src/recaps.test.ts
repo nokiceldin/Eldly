@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { empty } from "./engine";
 import { emptyMapping, setMappingEntry } from "./mapping";
-import { buildRecap, pendingRecaps, recapWindows } from "./recaps";
+import { buildRecap, pendingRecaps, recapWindows, releasedRecapWindows } from "./recaps";
 import { validate } from "./storage";
 import { apply, diff, flatten, inflate } from "./sync/records";
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 2, 18)); });
 afterEach(() => vi.useRealTimers());
 describe("period recaps", () => {
+  it("keeps the newest weekly recap out of the archive until Monday evening", () => {
+    expect(releasedRecapWindows("2026-11-02",17)[0].id).toBe("week:2026-10-19");
+    expect(releasedRecapWindows("2026-11-02",18)[0].id).toBe("week:2026-10-26");
+  });
   it("uses the last complete Monday–Sunday and calendar month/year", () => {
     const [week,month,year] = recapWindows("2027-01-01");
     expect(week.range).toEqual({from:"2026-12-21",to:"2026-12-27"});

@@ -1,3 +1,4 @@
+import { onWeeklyRecapRelease } from '../weeklyRecapTimer';
 import CoinIcon from './CoinIcon';
 import { coinWallet } from '../rewards';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -44,7 +45,8 @@ export default function PointsCounter(){
   window.addEventListener('pointerdown',pointer,true);window.addEventListener('keydown',keyboard,true);
   for(const name of [LOCAL_EVENT,REMOTE_EVENT,COIN_CONTROL_EVENT,'storage','focus'])window.addEventListener(name,refresh);
   const timer=setInterval(()=>refresh(new Event('refresh')),60000);
-  return()=>{window.removeEventListener('myspace-reward-commit',reward);stopCoinFeedback();clearInterval(timer);timers.current.forEach(clearTimeout);window.removeEventListener('pointerdown',pointer,true);window.removeEventListener('keydown',keyboard,true);for(const name of [LOCAL_EVENT,REMOTE_EVENT,COIN_CONTROL_EVENT,'storage','focus'])window.removeEventListener(name,refresh);};
+  const stopReleaseTimer=onWeeklyRecapRelease(()=>refresh(new Event('refresh')));
+  return()=>{stopReleaseTimer();window.removeEventListener('myspace-reward-commit',reward);stopCoinFeedback();clearInterval(timer);timers.current.forEach(clearTimeout);window.removeEventListener('pointerdown',pointer,true);window.removeEventListener('keydown',keyboard,true);for(const name of [LOCAL_EVENT,REMOTE_EVENT,COIN_CONTROL_EVENT,'storage','focus'])window.removeEventListener(name,refresh);};
  },[]);
  return <><span ref={badge} className={`points-badge xp-badge coin-badge ${flights.some(f=>f.delta<0&&!f.spending)?"xp-badge-draining":""}`} aria-label={`${formatPoints(stats.balance)} coins`} title="Your available coins"><CoinIcon className="xp-logo"/><span className="xp-number" key={pulse}>{formatPoints(shown)}</span><span className="sr-only" aria-live="polite" aria-atomic="true">{formatPoints(stats.balance)} coins</span></span>
  {flights.length>0&&createPortal(<div aria-hidden="true" className="xp-effects">{flights.map(f=><div key={f.id} className={f.spending?"coin-spending":""}><div className={f.delta<0?'xp-loss':'xp-gain-label'} style={{left:f.x,top:f.y}}>{f.delta>0?'+':''}{formatPoints(f.delta)} coins</div>{!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&f.motes.map((value,i)=><span key={i} className={`xp-mote ${f.delta<0?'xp-mote-draining':''} ${value<1?'xp-mote-half':''}`} style={{left:f.delta<0?f.x+f.dx:f.x,top:f.delta<0?f.y+f.dy:f.y,'--dx':`${f.delta<0?-f.dx:f.dx}px`,'--dy':`${f.delta<0?-f.dy:f.dy}px`,'--scatter-x':`${Math.sin(i*2.4)*30}px`,'--scatter-y':`${-25-Math.cos(i*1.8)*18}px`,animationDelay:`${i*f.staggerMs}ms`,animationDuration:`${f.flightMs}ms`} as CSSProperties}><CoinIcon className="xp-logo"/></span>)}</div>)}</div>,document.body)}</>;

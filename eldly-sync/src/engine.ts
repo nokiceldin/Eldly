@@ -1,3 +1,4 @@
+import { TASK_COLORS } from "./taskColors";
 import { isPersonalOwner } from "./accountScope";
 import type { WeeklyGoalPlan } from "./goals";
 import { emptyMapping, setMappingEntry, type MappingData } from "./mapping";
@@ -24,6 +25,8 @@ export interface Task {
   deadline?: boolean;
   sample?: boolean;
   order: number;
+  /** Manual ordering applies only to the day explicitly rearranged. */
+  manualOrderDay?: Day;
   deleted?: boolean;
   carriedFromHistory?: boolean;
 }
@@ -245,10 +248,16 @@ export function allTasks(data: Data, through: Day, today: Day): Task[] {
 export function visibleDate(t: Task, today: Day) {
   return t.completed || (t.carry && t.scheduled < today ? today : t.scheduled);
 }
-export const onDay = (data: Data, day: Day, today: Day) =>
-  allTasks(data, day > today ? day : today, today)
-    .filter((t) => t.scheduled === day || visibleDate(t, today) === day)
-    .sort((a, b) => a.order - b.order || a.original.localeCompare(b.original));
+export const onDay = (data: Data, day: Day, today: Day) => {
+  const tasks = allTasks(data, day > today ? day : today, today)
+    .filter((t) => t.scheduled === day || visibleDate(t, today) === day);
+  const manual = tasks.some(t => t.manualOrderDay === day);
+  const colorRank = (t: Task) => TASK_COLORS.findIndex(c => c.id === (t.color || 'white'));
+  return tasks.sort((a, b) =>
+    Number(!!b.completed) - Number(!!a.completed) ||
+    (manual ? 0 : colorRank(a) - colorRank(b)) ||
+    a.order - b.order || a.original.localeCompare(b.original));
+};
 export function weekTasks(data: Data, start: Day, today: Day) {
   const days = new Set(Array.from({ length: 7 }, (_, i) => add(start, i)));
   return allTasks(

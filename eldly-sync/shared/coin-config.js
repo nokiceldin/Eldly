@@ -50,13 +50,28 @@ export function inflateRecords(rows){
 export function achievedGoals(data,from,to,closed=false){
  const mapping=data.mapping;if(!mapping)return [];
  const start=from>(mapping.startedOn||'2026-10-15')?from:(mapping.startedOn||'2026-10-15');
- const elapsed=closed?7:Math.max(1,Math.round((Date.parse(to+'T12:00:00Z')-Date.parse(start+'T12:00:00Z'))/86400000)+1);
+ // An open week uses today as its end date, so only earlier days enter its averages.
+ const averageDays=closed?7:Math.max(0,Math.round((Date.parse(to+'T12:00:00Z')-Date.parse(start+'T12:00:00Z'))/86400000));
  const entries=Object.entries(mapping.entries||{}).filter(([d])=>d>=start&&d<=to);
+ const averageEntries=closed?entries:entries.filter(([d])=>d<to);
  const results=[];
  if(!mapping.habits||data.goalPlans?.length){
   const plan=[...(data.goalPlans||[])].filter(p=>p.from<=from).sort((a,b)=>b.from.localeCompare(a.from))[0];
-  for(const [id,habit,mode,target,maximum] of legacyGoals){if(maximum&&!closed||mapping.habits&&!mapping.habits.some(h=>h.id===habit)||archivedForWeek(mapping.habits?.find(h=>h.id===habit),from))continue;const sum=entries.reduce((n,[,row])=>{const e=row[habit];return n+(!e?0:mode==='days'?1:e.kind==='prayer'?e.count:e.kind==='sleep'?e.nightMinutes+e.dayMinutes:e.minutes||0);},0);const actual=mode==='average'?sum/elapsed:sum;if(maximum?actual<=(plan?.targets[id]??target):actual>=(plan?.targets[id]??target))results.push(id);}
+  for(const [id,habit,mode,target,maximum] of legacyGoals){
+   const average=mode==='average';
+   if(maximum&&!closed||average&&!averageDays||mapping.habits&&!mapping.habits.some(h=>h.id===habit)||archivedForWeek(mapping.habits?.find(h=>h.id===habit),from))continue;
+   const sum=(average?averageEntries:entries).reduce((n,[,row])=>{const e=row[habit];return n+(!e?0:mode==='days'?1:e.kind==='prayer'?e.count:e.kind==='sleep'?e.nightMinutes+e.dayMinutes:e.minutes||0);},0);
+   const actual=average?sum/averageDays:sum;
+   if(maximum?actual<=(plan?.targets[id]??target):actual>=(plan?.targets[id]??target))results.push(id);
+  }
  }
- for(const h of mapping.habits||[]){const g=[...(h.previousGoals||[]),...(h.goal?[h.goal]:[])].filter(g=>g.from<=from&&(!g.until||from<g.until)).sort((a,b)=>b.from.localeCompare(a.from))[0];if(h.startedOn&&from<h.startedOn||archivedForWeek(h,from)||!g||g.maximum&&!closed)continue;const sum=entries.reduce((n,[,r])=>{const e=r[h.id];return n+(!e?0:e.kind==='check'?1:e.kind==='prayer'?e.count:e.kind==='sleep'?e.nightMinutes+e.dayMinutes:e.minutes||0);},0);const actual=['sleep','phone'].includes(h.kind)?sum/elapsed:sum;if(g.maximum?actual<=g.target:actual>=g.target)results.push(h.id);}
+ for(const h of mapping.habits||[]){
+  const g=[...(h.previousGoals||[]),...(h.goal?[h.goal]:[])].filter(g=>g.from<=from&&(!g.until||from<g.until)).sort((a,b)=>b.from.localeCompare(a.from))[0];
+  const average=['sleep','phone'].includes(h.kind);
+  if(h.startedOn&&from<h.startedOn||archivedForWeek(h,from)||!g||g.maximum&&!closed||average&&!averageDays)continue;
+  const sum=(average?averageEntries:entries).reduce((n,[,r])=>{const e=r[h.id];return n+(!e?0:e.kind==='check'?1:e.kind==='prayer'?e.count:e.kind==='sleep'?e.nightMinutes+e.dayMinutes:e.minutes||0);},0);
+  const actual=average?sum/averageDays:sum;
+  if(g.maximum?actual<=g.target:actual>=g.target)results.push(h.id);
+ }
  return [...new Set(results)];
 }

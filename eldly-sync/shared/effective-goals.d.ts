@@ -7,3 +7,5 @@ export function archivedForWeek(habit:Habit|undefined,week:string):boolean;
 export function effectiveData<T extends Pick<Data,'mapping'|'goalPlans'|'coinBonusPlans'>>(data:T,week:string,policy:CoinPolicy|null):T;
 
 export function ruleAt(habit:Habit|undefined,week:string):Habit['xp'];
+
+export const FRIEND_COIN_CONTROL_END:string;

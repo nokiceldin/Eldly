@@ -18,7 +18,7 @@ it('stops archived bonuses from the archive week and preserves earlier results a
  setAccountScope('guest');const d={...empty(),mapping:{version:1 as const,startedOn:'2026-10-19',habits:[{...habit,archived:true,archivedFrom:'2026-10-26'}],entries:{}}};
  expect(coinHistory(d,'2026-11-02',null).slice(0,2).map(w=>w.goalBonus)).toEqual([3,0]);
  d.mapping.habits=[{...habit,archived:false,archiveHistory:[{from:'2026-10-26',until:'2026-11-02'}]}] as any;
- expect(coinHistory(d,'2026-11-09',null).slice(0,3).map(w=>w.goalBonus)).toEqual([3,0,3]);
+ expect(coinHistory(d,'2026-11-09',null,18).slice(0,3).map(w=>w.goalBonus)).toEqual([3,0,3]);
 });
 it('does not let a stale approved policy keep a currently archived goal eligible',()=>{
  const d={...empty(),mapping:{version:1 as const,startedOn:'2026-10-19',habits:[{...habit,archived:true,archivedFrom:'2026-10-26'}],entries:{}}};

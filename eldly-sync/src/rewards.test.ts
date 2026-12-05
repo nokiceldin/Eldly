@@ -1,19 +1,32 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { empty } from './engine';
 import { buyReward, coinHistory, coinWallet, undoReward, validRewards } from './rewards';
 import { validate } from './storage';
 import { flatten, inflate } from './sync/records';
 const today='2026-11-02';
 function data(){return {...empty(),mapping:{version:1 as const,startedOn:'2026-10-19',habits:[{id:'custom-run',label:'Running',kind:'check' as const,color:'blue' as const,xp:{amount:5,basis:'entry' as const},goal:{target:1,maximum:false,from:'2026-10-19'}}],entries:{'2026-10-19':{'custom-run':{kind:'check' as const}},'2026-10-26':{'custom-run':{kind:'check' as const}},'2026-10-27':{'custom-run':{kind:'check' as const}}}},rewards:[{id:'shoes',title:'New tennis shoes',cost:10}]};}
+beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(new Date(today+"T18:00:00"));});
 afterEach(()=>vi.useRealTimers());
 describe('coins, weekly bonuses and rewards',()=>{
  it('awards three per achieved goal and twenty only for a strictly better completed weekly record',()=>{
-  vi.useFakeTimers();vi.setSystemTime(new Date(today+'T12:00:00'));
   const d=data(),weeks=coinHistory(d,today);
   expect(weeks[0]).toMatchObject({baseTotal:5,goalBonus:3,recordBonus:0,total:8});
   expect(weeks[1]).toMatchObject({baseTotal:10,goalBonus:3,recordBonus:20,total:33});
   expect(coinWallet(d,today)).toEqual({earned:41,spent:0,balance:41});
   expect(coinWallet(d,today)).toEqual(coinWallet(d,today)); // Reopening the recap cannot mint coins.
+ });
+ it('releases both bonuses at Monday 6pm without delaying tracker coins',()=>{
+  const d=data();
+  d.rewards[0].cost=41;
+  vi.setSystemTime(new Date(today+'T17:59:59'));
+  expect(coinHistory(d)[1]).toMatchObject({baseTotal:10,goalBonus:0,recordBonus:0,total:10});
+  expect(coinWallet(d).balance).toBe(18);
+  expect(()=>buyReward(d,'shoes')).toThrow('more coins');
+  vi.setSystemTime(new Date(today+'T18:00:00'));
+  expect(coinWallet(d).balance).toBe(41);
+  expect(coinWallet(buyReward(d,'shoes')).balance).toBe(0);
+  vi.setSystemTime(new Date('2026-11-03T09:00:00'));
+  expect(coinWallet(d).balance).toBe(41);
  });
  it('does not award bonuses during a week, for partial weeks, empty weeks or tied records',()=>{
   const d=data();expect(coinHistory(d,'2026-10-27')[1]).toMatchObject({goalBonus:0,recordBonus:0});
@@ -33,7 +46,6 @@ describe('coins, weekly bonuses and rewards',()=>{
   expect(coinHistory(d,today)[0]).toMatchObject({baseTotal:0,goalBonus:3,recordBonus:0});
  });
  it('uses the owner’s original weekly goals for bonuses',()=>{
-  vi.useFakeTimers();vi.setSystemTime(new Date(today+'T12:00:00'));
   const d={...empty(),mapping:{version:1 as const,startedOn:'2026-10-19',entries:{'2026-10-19':{praying:{kind:'prayer' as const,count:7}}}}};
   const week=coinHistory(d,today)[0];
   expect(week.goalsMet.map(g=>g.id)).toEqual(['praying','porn','goyslop','screen-time']);

@@ -45,13 +45,27 @@ describe("progress statistics and history",()=>{
   expect(metricStats(data,"sleep",{from:"2026-10-01",to:"2026-10-14"})).toMatchObject({days:0,average:null});
   expect(chartSeries(data,"tennis",{from:"2026-10-01",to:"2026-10-31"}).bins[0].from).toBe("2026-10-15");
  });
- it("excludes future days from totals, averages and chart values",()=>{
+ it("excludes today from averages and future days from all statistics",()=>{
   vi.setSystemTime(new Date(2026,9,17,12));
   let data=setMappingEntry(emptyMapping(),"2026-10-15","tennis",{kind:"duration",minutes:90});
   data=setMappingEntry(data,"2026-10-20","tennis",{kind:"duration",minutes:120});
   const range={from:"2026-10-01",to:"2026-10-31"};
-  expect(metricStats(data,"tennis",range)).toMatchObject({total:90,average:30,days:3});
+  expect(metricStats(data,"tennis",range)).toMatchObject({total:90,average:45,days:3});
+  data=setMappingEntry(data,"2026-10-17","tennis",{kind:"duration",minutes:30});
+  expect(metricStats(data,"tennis",range)).toMatchObject({total:120,average:45,days:3});
+  expect(metricStats(data,"tennis",{from:"2026-10-17",to:"2026-10-17"}).average).toBeNull();
+  expect(chartSeries(data,"tennis",range).bins[2].value).toBe(30);
   expect(chartSeries(data,"tennis",range).bins[3].value).toBeNull();
+  vi.setSystemTime(new Date(2026,9,18,12));
+  expect(metricStats(data,"tennis",range).average).toBe(40);
+ });
+ it("excludes today's sleep from grouped averages but keeps its daily value",()=>{
+  vi.setSystemTime(new Date(2026,11,3,12));
+  let data=setMappingEntry({...emptyMapping(),startedOn:"2026-01-01"},"2026-12-01","sleep",{kind:"sleep",nightMinutes:480,dayMinutes:60});
+  data=setMappingEntry(data,"2026-12-03","sleep",{kind:"sleep",nightMinutes:300,dayMinutes:15});
+  const yearly=chartSeries(data,"sleep",periodRange("year","2026-12-03",data));
+  expect(yearly.bins.find(b=>b.from==="2026-12-01")).toMatchObject({value:240,secondary:30,days:2});
+  expect(chartSeries(data,"sleep",december).bins[2]).toMatchObject({value:300,secondary:15,days:1});
  });
  it("counts legacy reading/recovery/journaling sessions as days, not minutes",()=>{
   for(const metric of ["reading","recovery","journaling"] as const){

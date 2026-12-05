@@ -10,8 +10,8 @@ export function personalWeekGoals(data:Data,from:string,today=localDay()){
  const effective=coinDataForWeek(data,from),mapping=effective.mapping||emptyMapping(),to=add(from,6);
  return (mapping.habits||getHabits(mapping)).flatMap(h=>{
   const g=personalGoalAt(h,from);if(!g||archivedForWeek(h,from)||h.startedOn&&h.startedOn>to)return [];
-  const stats=metricStats(mapping,h.id,{from,to:to<today?to:today}),average=h.kind==='sleep'||h.kind==='phone',actual=average?stats.average||0:stats.total;
-  return [{id:h.id,label:h.label,habit:h.id,target:g.target,maximum:g.maximum,actual,met:g.maximum?actual<=g.target:actual>=g.target,eligible:from>=mappingStart(mapping)&&(!h.startedOn||from>=h.startedOn),complete:to<today,average}];
+  const stats=metricStats(mapping,h.id,{from,to},'primary',today),average=h.kind==='sleep'||h.kind==='phone',actual=average?stats.average||0:stats.total;
+  return [{id:h.id,label:h.label,habit:h.id,target:g.target,maximum:g.maximum,actual,met:(!average||stats.average!==null)&&(g.maximum?actual<=g.target:actual>=g.target),eligible:from>=mappingStart(mapping)&&(!h.startedOn||from>=h.startedOn),complete:to<today,average}];
  });
 }
 export function personalRecommendations(data:Data,range:Range,today=localDay()){

@@ -2,8 +2,10 @@ import {ownerRulesForWeek} from './tracker-permissions.js';
 // Date-specific rules shared by notifications, statistics and the coin ledger.
 export const weekOf=day=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);};
 export function ruleAt(habit,week){return [...(habit?.xpHistory||[])].filter(p=>p.from<=week).sort((a,b)=>b.from.localeCompare(a.from))[0]?.rule||habit?.xp;}
+// Retired from this week onward; completed weeks retain their approved rates.
+export const FRIEND_COIN_CONTROL_END='2026-11-30';
 export function configAt(policy,week){
- if(!policy)return null;
+ if(!policy||week>=FRIEND_COIN_CONTROL_END)return null;
  if(week<policy.starts_on)return {...policy.legacy,habits:policy.legacy.habits.map(h=>({...h,xp:ruleAt(h,week)}))};
  return [...policy.periods].filter(p=>p.from<=week).sort((a,b)=>b.from.localeCompare(a.from))[0]?.config||{habits:[],goalPlans:[],coinBonusPlans:[{id:'pending',from:'1900-01-01',goal:0,record:0}]};
 }

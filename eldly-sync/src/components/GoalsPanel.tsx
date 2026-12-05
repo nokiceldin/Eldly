@@ -23,7 +23,7 @@ export default function GoalsPanel({ range, mapping, expanded = false }: { range
     <h2>{dateLabel(from)} – {dateLabel(results[0]?.to||from)}</h2>
     <div className="goal-rows">{results.map(goal=><div key={goal.id} className={`goal-row ${goal.met?'goal-met':''}`}>
       <div><strong>{goal.label}</strong><span>{goal.maximum?'At most':'At least'} {goalValueLabel(goal,goal.target)}</span></div>
-      <div><strong>{goalValueLabel(goal,goal.actual)}</strong><span>{!goal.eligible ? "Partial week" : goal.complete ? goal.met?'Met':(goal.maximum?'Above limit':'Below target') : goal.met ? goal.maximum?'Within limit':'Reached so far':'In progress'}</span></div>
+      <div><strong>{goal.hasActual ? goalValueLabel(goal,goal.actual) : "—"}</strong><span>{!goal.eligible ? "Partial week" : !goal.hasActual ? "No completed tracking days" : goal.complete ? goal.met?'Met':(goal.maximum?'Above limit':'Below target') : goal.met ? goal.maximum?'Within limit':'Reached so far':'In progress'}</span></div>
     </div>)}</div>
     <h3>Goal history</h3>
     <p className="goal-period-label">{dateLabel(range.from)} – {dateLabel(range.to)} · completed weeks ending in this period</p>

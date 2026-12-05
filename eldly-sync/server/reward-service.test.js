@@ -35,3 +35,20 @@ it('rechecks a changed price after losing a revision race',async()=>{
 it('checks current prices for legacy clients as well as the purchase endpoint',async()=>{
  const forged={id:'bad',rewardId:'r',title:'Shoes',cost:1,at:date.toISOString()};await expect(rewards.apply(id,receiptChanges([forged]))).rejects.toThrow('reward changed');expect((await read()).rewardPurchases||[]).toHaveLength(0);
 });
+it('makes weekly bonus coins spendable at 6pm in the account timezone',async()=>{
+ const data=seed();
+ data.mapping.entries['2026-10-19']={reading:{kind:'check'}};
+ data.mapping.habits[0].goal={target:1,maximum:false,from:'2026-10-19'};
+ data.rewards[0].cost=23;
+ const changes=Object.entries(flatten({'checkly-data-v1':data})).map(([record_key,value])=>({record_key,value}));
+ await db.query('select myspace_account_apply($1,$2::jsonb)',[id,JSON.stringify(changes)]);
+ await db.query("insert into myspace_profiles(user_id,timezone) values($1,'America/Chicago')",[id]);
+ let time=new Date('2026-10-26T22:59:59Z');
+ const service=createRewardService(sql,{ensure:social.ensure,now:()=>time});
+ await expect(service.mutate(id,{action:'buy',rewardId:'r'})).rejects.toThrow('more coins');
+ const receipt={id:'early',rewardId:'r',title:'Shoes',cost:23,at:time.toISOString()};
+ await expect(service.apply(id,receiptChanges([receipt]))).rejects.toThrow('more coins');
+ time=new Date('2026-10-26T23:00:00Z');
+ await expect(service.mutate(id,{action:'buy',rewardId:'r'})).resolves.toMatchObject({receipt:{cost:23}});
+ expect((await read()).rewardPurchases).toHaveLength(1);
+});
