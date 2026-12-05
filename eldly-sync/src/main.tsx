@@ -5,6 +5,7 @@ import {popularTaskColors,taskColorHex,rememberTaskColor,setTaskColor,type TaskC
 import DailyAppShortcut from './components/DailyAppShortcut';
 import SiteAnalytics from './components/SiteAnalytics';
 import HomePage from "./components/HomePage";
+import { useAppVisits } from './useAppVisits';
 import { isPersonalOwner, canUseJournal, accountHomeName } from "./accountScope";
 import AccountBoundary from "./components/AccountBoundary";
 import { TaskDragArea, TaskDropDay, DraggableTask } from "./components/TaskDrag";
@@ -931,6 +932,7 @@ function currentDestination(): Destination {
   return destinations.some((d) => d.id === hash) ? hash as Destination : "home";
 }
 function App() {
+  useAppVisits();
   const [destination, setDestination] = useState<Destination>(currentDestination);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {

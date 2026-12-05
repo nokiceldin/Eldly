@@ -19,7 +19,7 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
   const streak = trackingStreak(data, today);
   const days = Array.from({ length: 7 }, (_, index) => {
     const day = add(monday(today), index);
-    return { day, recorded: day <= today && Object.values(data.entries[day] || {}).some(trackedEntry) };
+    return { day, recorded: day <= today && (data.visits?.[day] === true || Object.values(data.entries[day] || {}).some(trackedEntry)) };
   });
   let goalSummary: { achieved: number; total: number } | null = null;
   if (!error) {
@@ -46,11 +46,11 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
           <h2 id="home-rhythm-title">Your rhythm</h2>
           <span className="home-streak"><StreakFlame size={22} />{streak.streak} {streak.streak === 1 ? 'day' : 'days'}</span>
         </div>
-        <div className="home-week" aria-label="Habit activity this week">
+        <div className="home-week" aria-label="App activity this week">
           {days.map(({ day, recorded }) => (
             <div key={day} className={`home-week-day${recorded ? ' is-recorded' : ''}${day > today ? ' is-future' : ''}`}
               aria-current={day === today ? 'date' : undefined}
-              aria-label={`${format(day, { weekday: 'long', month: 'short', day: 'numeric' })}: ${day > today ? 'Upcoming' : recorded ? 'Activity logged' : 'No activity logged'}`}>
+              aria-label={`${format(day, { weekday: 'long', month: 'short', day: 'numeric' })}: ${day > today ? 'Upcoming' : recorded ? 'Active' : 'No activity'}`}>
               <span>{format(day, { weekday: 'narrow' })}</span><i aria-hidden="true" /><small>{Number(day.slice(-2))}</small>
             </div>
           ))}

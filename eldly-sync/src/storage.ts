@@ -120,8 +120,12 @@ export function retainChecklist(data: Data, advance = true): Data {
   const { journal, ...checklist } = retained;
   return checklist;
 }
-export const persist = (d: Data) =>
+export const persist = (d: Data) => {
+  // An editor opened before today's visit must not erase the visit on its next save.
+  const visits = JSON.parse(localStorage.getItem(scopedKey(KEY)) || 'null')?.mapping?.visits;
+  if (visits) d = { ...d, mapping: { ...(d.mapping || { version: 1, entries: {} }), visits: { ...visits, ...d.mapping?.visits } } };
   writeLocal(KEY, syncChecklyHomework(retainChecklist(d.mapping ? { ...d, mapping: normalizeDailyChecks(d.mapping) } : d), localDay()));
+};
 export function download(d: Data) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(

@@ -52,6 +52,28 @@ it('counts tracked days instead of visits, ignores forged counts, and repairs de
  await expect(act(a,'track_streak',{streak:999})).rejects.toThrow('Unknown action');
  expect(dayAt('America/Indiana/Indianapolis',new Date('2026-10-24T02:00:00Z'))).toBe('2026-10-23');
 });
+it('counts synced app visits without habit entries and shares the resulting streak with friends',async()=>{
+ await friends();
+ const data={...empty(),mapping:{version:1,startedOn:'2026-10-19',habits:[],entries:{},visits:{}}};
+ for(let day=19;day<=25;day++){
+  now=new Date(`2026-10-${day}T16:00:00Z`);
+  data.mapping.visits[`2026-10-${day}`]=true;
+  await save(a,data);
+  await act(a,'visit',{timezone:'America/Indiana/Indianapolis'});
+ }
+ expect((await dash(a)).profile).toMatchObject({streak:7,longest:7});
+ expect((await dash(b)).friends.find(friend=>friend.userId===a).streak).toBe(7);
+ expect((await dash(b)).notifications.filter(n=>n.kind==='streak')).toHaveLength(1);
+ await act(a,'visit');
+ expect((await dash(a)).profile.streak).toBe(7);
+ expect((await dash(b)).notifications.filter(n=>n.kind==='streak')).toHaveLength(1);
+ expect(data.mapping.entries).toEqual({});
+ expect((await dash(b)).notifications.filter(n=>n.kind==='goal')).toEqual([]);
+ now=new Date('2026-10-27T16:00:00Z');
+ expect((await dash(a)).profile).toMatchObject({streak:0,longest:7});
+ data.mapping.visits['2026-10-27']=true;await save(a,data);
+ expect((await dash(a)).profile).toMatchObject({streak:1,longest:7});
+});
 it('rejects internal goal-event fanout from clients',async()=>{await expect(act(a,'goal_events',{events:['fake']})).rejects.toThrow('Unknown action');});
 it('persists only fixed portrait choices for the caller and shares the portrait with friends',async()=>{
  await friends();await act(a,'visit',{timezone:'UTC'});await act(b,'visit',{timezone:'UTC'});

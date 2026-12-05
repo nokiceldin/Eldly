@@ -32,6 +32,7 @@ export type MappingEntry =
   | { kind: "sleep"; nightMinutes: number; dayMinutes: number };
 export interface MappingData {
   version: 1;
+  visits?: Record<string, true>;
   habits?: Habit[];
   startedOn?:string;
   entries: Record<string, Partial<Record<HabitId, MappingEntry>>>;
@@ -64,6 +65,7 @@ export function validateMapping(value: unknown): value is MappingData {
   const habits=data.habits??HABITS;
   if(data.habits!==undefined&&(!Array.isArray(data.habits)||data.habits.length>100||!data.habits.every(h=>h&&(!h.kindHistory||Array.isArray(h.kindHistory)&&h.kindHistory.every(p=>validDate(p.from)&&['check','duration','prayer','sleep','phone'].includes(p.kind)))&&(!h.rulesFrom||validDate(h.rulesFrom))&&(!h.previousKinds||Array.isArray(h.previousKinds)&&h.previousKinds.every(k=>['check','duration','prayer','sleep','phone'].includes(k)))&&(!h.startedOn||validDate(h.startedOn))&&(!h.xpHistory||Array.isArray(h.xpHistory)&&h.xpHistory.every(p=>validDate(p.from)&&validXPRule(p.rule)))&&(!h.archivedFrom||validDate(h.archivedFrom))&&(!h.archiveHistory||Array.isArray(h.archiveHistory)&&h.archiveHistory.every(p=>validDate(p.from)&&validDate(p.until)&&p.from<=p.until))&&(h.xp===undefined||validXPRule(h.xp))&&/^[-a-zA-Z0-9_]{1,100}$/.test(h.id)&&typeof h.label==='string'&&h.label.trim().length>0&&h.label.length<=80&&["yellow","green","blue","pink","red","purple"].includes(h.color)&&["check","duration","prayer","sleep","phone"].includes(h.kind)&&(!h.previousGoals||(Array.isArray(h.previousGoals)&&h.previousGoals.every(g=>validGoalTarget(g.target,g.maximum,'duration')&&typeof g.maximum==='boolean'&&validDate(g.from)&&(!g.until||(validDate(g.until)&&g.until>=g.from)))))&&(!h.goal||(validGoalTarget(h.goal.target,h.goal.maximum,h.kind)&&typeof h.goal.maximum==='boolean'&&validDate(h.goal.from))))||new Set(data.habits.map(h=>h.id)).size!==data.habits.length))return false;
   if(data.startedOn!==undefined&&!validDate(data.startedOn))return false;
+  if(data.visits!==undefined&&(!data.visits||typeof data.visits!=='object'||Array.isArray(data.visits)||!Object.entries(data.visits).every(([day,visited])=>validDate(day)&&visited===true)))return false;
   return data.version === 1 && !!data.entries && typeof data.entries === "object" && !Array.isArray(data.entries) &&
     Object.entries(data.entries).every(([day, entries]) => validDate(day) && entries && typeof entries === "object" && !Array.isArray(entries) && Object.entries(entries).every(([id, entry]) => validEntry(id, entry,habits)));
 }
