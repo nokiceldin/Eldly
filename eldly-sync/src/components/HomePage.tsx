@@ -36,10 +36,9 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
         <History size={20} aria-hidden="true" />
       </button>
       <header className="home-identity">
-        <p className="home-date">{format(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-        <ProfileAvatar style={avatar} size={100} label="Your portrait" />
+        <ProfileAvatar style={avatar} size={112} label="Your portrait" />
         <h1 ref={headingRef} tabIndex={-1}>{accountHomeName()}<span>.</span></h1>
-        <p>A little room for your day.</p>
+        <p>{format(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
       </header>
 
       {error ? <p className="home-data-error" role="alert">Your activity couldn’t be loaded. Try refreshing the page.</p> : <section className="home-rhythm" aria-labelledby="home-rhythm-title">

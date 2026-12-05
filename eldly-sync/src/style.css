@@ -1816,7 +1816,6 @@ body:has(.journal-fullscreen) .app-bottom-nav { display: none; }
   padding: max(80px, env(safe-area-inset-top, 0px)) 24px 24px;
 }
 .home-identity { text-align: center; margin-bottom: 36px; }
-.home-date { color: #a7aa9e; font-size: 12px; margin-bottom: 24px; }
 .home-identity > .profile-portrait { display: block; margin: 0 auto 12px; }
 .home-identity h1 {
   color: #f2f2ed;
@@ -1864,8 +1863,7 @@ body:has(.journal-fullscreen) .app-bottom-nav { display: none; }
 .home-data-error { font-size: 13px; color: #efb1a5; line-height: 1.6; }
 @media (min-width: 700px) {
   .home-page { max-width: 760px; padding: 72px 32px 32px; }
-  .home-date { font-size: 14px; margin-bottom: 22px; }
-  .home-identity > .profile-portrait { width: 128px; height: 128px; margin-bottom: 18px; }
+  .home-identity > .profile-portrait { width: 144px; height: 144px; margin-bottom: 18px; }
   .home-identity h1 { font-size: 60px; }
   .home-identity > p:last-child { font-size: 17px; }
   .home-identity { margin-bottom: 38px; }
