@@ -1,8 +1,12 @@
+import { useId } from 'react';
+
 type AppName = "checkly" | "progress" | "mapping" | "journal";
 /** Shared dimensional app tiles. */
 export default function AppIcon({ app }: { app: AppName }) {
   const palette = { journal: ["#c2a38c", "#92715e", "#89654e"], checkly: ["#89d68c", "#3a9b60", "#39965a"], progress: ["#7eaffb", "#4672d6", "#4a77d9"], mapping: ["#f1cf76", "#d89745", "#cc8d3c"] }[app];
-  const id = `app-icon-${app}`;
+  // Hidden shortcuts and the bottom bar can render the same app at once.
+  // Each SVG needs its own paint/filter IDs so it never references a hidden SVG.
+  const id = `app-icon-${app}-${useId().replaceAll(':', '')}`;
   return <svg className="eldly-app-icon" viewBox="0 0 96 96" fill="none" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id={`${id}-bg`} x1="14" y1="6" x2="81" y2="96" gradientUnits="userSpaceOnUse"><stop stopColor={palette[0]} /><stop offset="1" stopColor={palette[1]} /></linearGradient>
