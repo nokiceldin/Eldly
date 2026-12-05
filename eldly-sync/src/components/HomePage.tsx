@@ -33,7 +33,7 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
   return (
     <main className="home-page">
       <button className="home-recap-corner" aria-label="View recaps" onClick={() => window.dispatchEvent(new Event('eldly-open-recaps'))}>
-        <History size={20} aria-hidden="true" /><span>Recaps</span>
+        <History size={20} aria-hidden="true" />
       </button>
       <header className="home-identity">
         <p className="home-date">{format(today, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
