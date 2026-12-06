@@ -3,9 +3,7 @@ import {enabledTaskColors,type TaskColorSettings} from '../taskColors';
 import NumberInput from './NumberInput';
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
-  Plus,
   Repeat2,
-  Flag,
   ChevronDown,
   Star,
   Trash2,
@@ -72,21 +70,21 @@ export default function Editor({
   const [frequency, setFrequency] = useState<Routine["frequency"]>(
     editor.routine?.frequency || routineSource?.frequency || "weekly",
   );
-  const [interval, setInterval] = useState(editor.routine?.interval || 1);
+  const [interval, setInterval] = useState(editor.routine?.interval || routineSource?.interval || 1);
   const originalRoutine=editor.routine||routineSource;
-  const monthlyDay=frequency==='monthly'&&originalRoutine?.frequency==='monthly'&&date===(editor.task?.scheduled||editor.routine?.start||editor.date)?originalRoutine.monthDay??parse(originalRoutine.start).getDate():Number(date.slice(-2));
+  const [monthlyDay, setMonthlyDay] = useState(originalRoutine?.monthDay ?? parse(originalRoutine?.start || date).getDate());
   const [weekdaysSelected, setWeekdays] = useState(
-    editor.routine?.weekdays || [(parse(date).getDay() + 6) % 7],
+    editor.routine?.weekdays || routineSource?.weekdays || [(parse(date).getDay() + 6) % 7],
   );
   const [schoolWeeksText, setSchoolWeeksText] = useState(
-    editor.routine?.schoolWeeks?.join(", ") || "",
+    originalRoutine?.schoolWeeks?.join(", ") || "",
   );
   const selectedSchoolWeeks = parseSchoolWeeks(schoolWeeksText);
   const [dueOffset, setDueOffset] = useState(
-    editor.routine?.dueOffsetDays?.toString() || "",
+    originalRoutine?.dueOffsetDays?.toString() || "",
   );
   const [confirmDelete,setConfirmDelete]=useState(false);
-  const [advanced, setAdvanced] = useState(!!source);
+  const [advanced, setAdvanced] = useState(false);
   const dialog = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement;
@@ -130,8 +128,9 @@ export default function Editor({
         <ModalClose close={close} />
 
         <h2 id="editor-title">
-          {editor.quick ? "New task" : isExisting ? "Make it yours." : "What’s on your mind?"}
+          {editor.quick ? "New task" : isExisting ? "Edit task" : "What’s on your mind?"}
         </h2>
+        <p className="editor-subtitle">{editor.quick ? "Give it a name and choose a day." : "Choose when it happens. Make room for what matters."}</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -144,6 +143,7 @@ export default function Editor({
               return;
             if (type === "routine") {
               onSave(undefined, {
+                ...originalRoutine,
                 id: editor.routine?.id || editor.task?.routineId || uid(),
                 title: title.trim(),
                 color,
@@ -159,9 +159,9 @@ export default function Editor({
                     ? selectedSchoolWeeks || undefined
                     : undefined,
                 dueOffsetDays: dueOffset === "" ? undefined : Number(dueOffset),
-                paused: editor.routine?.paused || false,
-                pausedFrom: editor.routine?.pausedFrom,
-                skipped: editor.routine?.skipped,
+                paused: originalRoutine?.paused || false,
+                pausedFrom: originalRoutine?.pausedFrom,
+                skipped: originalRoutine?.skipped,
                 carry,
                 important,
                 sample: source?.sample,
@@ -199,33 +199,29 @@ export default function Editor({
               maxLength={250}
             />
           </label>
-          {!editor.quick && (!source || editor.routine || (editor.task&&!editor.task.completed&&!editor.task.deadline)) && (
-            <div className="type-selector">
-              {[
-                ["task", "One-time"],
-                ["routine", "Weekly"],
-                ["monthly", "Monthly"],
-                ["deadline", "Important date"],
-              ].filter(([value])=>!(editor.routine||editor.task?.routineId)||value==='routine'||value==='monthly').map(([value, label]) => (
-                <button
-                  type="button"
-                  className={(value==='monthly'?(type==='routine'||!!routineSource)&&frequency==='monthly':value==='routine'?type==='routine'&&frequency!=='monthly':type===value&&!routineSource)?"selected":""}
-                  key={value}
-                  onClick={() => {if(value==='monthly'){setType('routine');setFrequency('monthly');}else{setType(value);if(value==='routine')setFrequency('weekly');}}}
-                >
-                  {value === "routine" || value === "monthly" ? (
-                    <Repeat2 size={14} />
-                  ) : value === "deadline" ? (
-                    <Flag size={14} />
-                  ) : (
-                    <Plus size={14} />
-                  )}{" "}
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          <fieldset className="task-editor-colors"><legend>Text color</legend><TaskColorPicker colors={[...new Set([...enabledTaskColors(colorSettings),...(color?[color]:[])])]} value={color} onChange={setColor}/>{editor.task?.routineId&&<small>Applies to every occurrence of this repeating task.</small>}</fieldset>
+          {!editor.quick && <div className="schedule-card">
+            <div className="schedule-heading"><Repeat2 size={17} /><span>Schedule & repeat</span></div>
+            <label className="repeat-label">Repeat
+              <select aria-label="Repeat" value={type === 'routine' ? frequency : type === 'deadline' ? 'deadline' : 'none'} onChange={e => {
+                if (e.target.value === 'none') setType(editor.task?.deadline ? 'deadline' : 'task');
+                else if (e.target.value === 'deadline') setType('deadline');
+                else { setType('routine'); setFrequency(e.target.value as Routine['frequency']); if(e.target.value === 'days' && interval === 1) setInterval(2); }
+              }}>
+                {!editor.routine && <option value="none">{routineSource ? 'Keep current schedule · edit this occurrence' : 'Does not repeat'}</option>}
+                {!editor.routine && !routineSource && <option value="deadline">Important date · one-time</option>}
+                <option value="daily">Every day</option>
+                <option value="days">Every few days</option>
+                <option value="weekly">Every week</option>
+                <option value="monthly">Every month · same date</option>
+                <option value="interval">Every few weeks</option>
+                <option value="odd">Every odd school week</option>
+                <option value="even">Every even school week</option>
+                <option value="weeks">Specific school weeks</option>
+              </select>
+            </label>
+            {routineSource && type === 'routine' && <p className="schedule-hint">Changes apply to upcoming occurrences. Completed history stays saved.</p>}
+          </div>}
+
           <div className="form-grid">
             <label>
               {type === "deadline"
@@ -259,26 +255,19 @@ export default function Editor({
           {type === "routine" && (
 
             <div className="recurrence-fields">
-              <label>
-                Repeat
-                <select
-                  value={frequency}
-                  onChange={(e) =>
-                    setFrequency(e.target.value as Routine["frequency"])
-                  }
-                >
-                  <option value="weekly">Every week</option>
-                  <option value="monthly">Every month · same date</option>
-                  <option value="daily">Every day</option>
-                  <option value="interval">
-                    Every two / custom number of weeks
-                  </option>
-                  <option value="odd">Every odd school week</option>
-                  <option value="even">Every even school week</option>
-                  <option value="weeks">Specific school weeks</option>
-                </select>
-              </label>
-              {frequency==='monthly'&&<p className="monthly-repeat-note">Repeats on day {monthlyDay} of each month. Shorter months use their last day.</p>}
+              {frequency === 'monthly' && <>
+                <label>Day of the month<select aria-label="Day of the month" value={monthlyDay} onChange={e => setMonthlyDay(Number(e.target.value))}>
+                  {Array.from({length:31}, (_,i) => <option key={i+1} value={i+1}>{i+1}</option>)}
+                </select></label>
+                <p className="schedule-hint">Repeats on day {monthlyDay} of each month. Shorter months use their last day.</p>
+              </>}
+              {frequency === 'days' && <>
+                <div className="interval-presets" role="group" aria-label="Repeat every number of days">
+                  {[2,3,4,5].map(n => <button type="button" key={n} className={interval===n?'selected':''} aria-pressed={interval===n} onClick={()=>setInterval(n)}>Every {n} days</button>)}
+                </div>
+                <label>Repeat every (days)<NumberInput min="1" max="365" required value={interval} onChange={e=>setInterval(Number(e.target.value))}/></label>
+                <p className="schedule-hint">Every {interval} {interval===1?'day':'days'}, starting on your selected date.</p>
+              </>}
               {frequency === "weeks" && (
                 <label>
                   School weeks
@@ -304,8 +293,8 @@ export default function Editor({
                   />
                 </label>
               )}
-              {frequency !== "daily" && frequency !== "monthly" && (
-                <div className="weekday-picks">
+              {frequency !== "daily" && frequency !== "days" && frequency !== "monthly" && (
+                <div className="weekday-picks" role="group" aria-label="Repeat on weekdays">
                   {weekdays.map((day, i) => (
                     <button
                       type="button"
@@ -319,19 +308,21 @@ export default function Editor({
                         )
                       }
                     >
-                      {day.slice(0, 2)}
+                      {day.slice(0, 3)}
                     </button>
                   ))}
                 </div>
               )}
-              {frequency !== "daily" && frequency !== "monthly" && !weekdaysSelected.length && (
+              {frequency !== "daily" && frequency !== "days" && frequency !== "monthly" && !weekdaysSelected.length && (
                 <p className="late-label">Choose at least one day.</p>
               )}
             </div>
           )}
+          <fieldset className="task-editor-colors"><legend>Text color</legend><TaskColorPicker colors={[...new Set([...enabledTaskColors(colorSettings),...(color?[color]:[])])]} value={color} onChange={setColor}/>{editor.task?.routineId&&<small>Applies to every occurrence of this repeating task.</small>}</fieldset>
           {!editor.quick && <button
             className="advanced-button"
             type="button"
+            aria-expanded={advanced}
             onClick={() => setAdvanced(!advanced)}
           >
             {advanced ? "Fewer details" : "Add a few details"}
@@ -357,7 +348,8 @@ export default function Editor({
                   </select>
                 </label>
               )}
-              {editor.task&&<label>Completed on<input type="date" max={localDay()} value={completedOn} onChange={e=>setCompletedOn(e.target.value)}/></label>}
+
+              {editor.task && !editor.task.completed && <label>Completed on<input type="date" max={localDay()} value={completedOn} onChange={e=>setCompletedOn(e.target.value)}/></label>}
               <label>
                 Notes
                 <textarea
@@ -394,6 +386,7 @@ export default function Editor({
               </label>
             </>
           )}
+          {editor.task?.completed && <label>Completed on<input type="date" max={localDay()} value={completedOn} onChange={e=>setCompletedOn(e.target.value)}/></label>}
           {extraActions}
           {confirmDelete&&<div className="task-delete-confirm" role="alert"><p>{editor.routine?"Stop future occurrences of this routine?":"Delete this task?"}</p><button type="button" className="danger" onClick={onDelete}>Confirm delete</button><button type="button" onClick={()=>setConfirmDelete(false)}>Keep it</button></div>}
           <div className="form-actions">
@@ -414,7 +407,7 @@ export default function Editor({
               className="primary"
               disabled={
                 type === "routine" &&
-                ((frequency !== "daily" && frequency !== "monthly" && !weekdaysSelected.length) ||
+                ((frequency !== "daily" && frequency !== "days" && frequency !== "monthly" && !weekdaysSelected.length) ||
                   (frequency === "weeks" && !selectedSchoolWeeks))
               }
             >

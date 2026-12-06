@@ -39,7 +39,7 @@ export interface Routine {
   start: Day;
   end?: Day;
   weekdays: number[];
-  frequency: "weekly" | "daily" | "odd" | "even" | "interval" | "weeks" | "monthly";
+  frequency: "weekly" | "daily" | "odd" | "even" | "interval" | "weeks" | "monthly" | "days";
   schoolWeeks?: number[];
   monthDay?: number;
   dueOffsetDays?: number;
@@ -159,6 +159,7 @@ export function parseSchoolWeeks(raw: string): number[] | null {
 }
 export function routineSuffix(r: Routine): string {
   if(r.frequency === "monthly") return ` (monthly · day ${r.monthDay ?? parse(r.start).getDate()})`;
+  if (r.frequency === "days") return ` (every ${r.interval} days)`;
   if (r.frequency === "daily") return "";
   if (r.frequency === "odd") return " (odd weeks)";
   if (r.frequency === "even") return " (even weeks)";
@@ -196,6 +197,7 @@ export function matches(r: Routine, d: Day) {
     const date=parse(d),anchor=r.monthDay??parse(r.start).getDate();
     return date.getDate()===Math.min(anchor,new Date(date.getFullYear(),date.getMonth()+1,0).getDate());
   }
+  if (r.frequency === "days") return diff(d, r.start) % r.interval === 0;
   if (r.frequency === "daily") return true;
   if (!r.weekdays.includes((parse(d).getDay() + 6) % 7)) return false;
   return r.frequency === "weeks"
@@ -659,7 +661,7 @@ export function saveRoutineInput(data:Data,input:Routine,today:Day,source?:Task)
  const cutoff=old?(updated.start>today?updated.start:today):updated.start;
  const next:Routine={...updated,id:old?uid():updated.id,start:cutoff,end:undefined};
  const retained=(task:Task)=>!(old&&task.routineId===old.id&&task.original>=cutoff&&!task.completed);
- let tasks=data.tasks.filter(retained);
+ let tasks=data.tasks.filter(t=>retained(t)&&!(!old&&source&&!source.completed&&t.id===source.id&&!matches(next,cutoff)));
  const overrides=Object.fromEntries(Object.entries(data.overrides).map(([id,t])=>[id,retained(t)?t:{...t,deleted:true}]));
  const routines=old?[...data.routines.filter(r=>r.id!==old.id),{...old,end:old.end&&old.end<add(cutoff,-1)?old.end:add(cutoff,-1)},next]:[...data.routines,next];
  if(source&&!source.completed&&(!old||source.original>=cutoff)&&matches(next,cutoff)){

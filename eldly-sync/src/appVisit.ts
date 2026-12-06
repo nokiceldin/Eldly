@@ -1,3 +1,5 @@
+import { scopedKey } from './accountScope';
+import { trackingStreak } from '../shared/streak';
 import { localDay } from './engine';
 import { load, persist } from './storage';
 
@@ -6,4 +8,13 @@ export function recordAppVisit(day = localDay()) {
   const data = load();
   if (data.mapping?.visits?.[day]) return;
   persist({ ...data, mapping: { ...(data.mapping || { version: 1, entries: {} }), visits: { ...data.mapping?.visits, [day]: true } } });
+}
+
+/** Claim the daily animation after the visit is persisted, including on initial mount. */
+export function claimVisitCelebration(day = localDay()) {
+  const key = scopedKey('streak-celebrated-' + day);
+  const streak = trackingStreak(load().mapping, day);
+  if (!streak.trackedToday || streak.streak < 1 || localStorage.getItem(key) === '1') return null;
+  localStorage.setItem(key, '1');
+  return { from: streak.streak - 1, to: streak.streak };
 }

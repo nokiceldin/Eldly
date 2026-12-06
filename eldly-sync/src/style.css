@@ -1947,3 +1947,37 @@ body:has(.journal-fullscreen) .app-bottom-nav { display: none; }
 }
 .social-dialog .profile-footer > button:hover { background: #ffffff09; }
 .social-dialog .profile-footer > p { margin: 0; font-size: 12px; line-height: 1.6; }
+
+/* Task scheduling stays readable, with save actions available while scrolling. */
+.modal.editor { width: min(560px, calc(100vw - 32px)); padding: 28px; border-radius: 22px; box-shadow: 0 24px 90px #0006; }
+.editor .editor-subtitle { margin: -8px 30px 22px 0; color: #aaa99e; font-size: 13px; line-height: 1.6; }
+.editor .schedule-card { margin-top: 20px; padding: 16px; border: 1px solid #45453b; border-radius: 12px; background: #22221f; }
+.editor .schedule-heading { display: flex; align-items: center; gap: 8px; color: #dfc783; font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+.editor .repeat-label { display: flex; flex-direction: column; gap: 8px; color: #b9b9ab; font-size: 12px; }
+.editor .schedule-hint { color: #b3b3a7; font-size: 12px; line-height: 1.6; margin: 12px 0 0; }
+.editor .recurrence-fields { margin-top: 14px; padding: 0 16px 16px; border: 1px solid #45453b; border-radius: 12px; background: #22221f; }
+.editor .interval-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 16px; }
+.editor .interval-presets button { min-height: 40px; border: 1px solid #555548; border-radius: 8px; color: #c3c1b4; font-size: 12px; }
+.editor .interval-presets button.selected, .editor .weekday-picks button.selected { background: #e0c57c; color: #242217; border-color: #e0c57c; }
+.editor .weekday-picks button { height: 42px; }
+.editor :is(button, input, select, textarea):focus-visible { outline: 2px solid #e0c57c; outline-offset: 3px; }
+.editor .form-actions { position: sticky; bottom: -28px; background: #191919; padding: 16px 0 20px; margin-bottom: -20px; z-index: 2; }
+.editor .advanced-button { width: 100%; justify-content: space-between; padding: 12px 0; border-top: 1px solid #393932; }
+.editor .advanced-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (max-width: 480px) {
+  .modal.editor { padding: 20px; max-height: calc(100dvh - 24px); }
+  .editor .form-grid { grid-template-columns: 1fr; gap: 0; }
+  .editor .interval-presets { grid-template-columns: repeat(2, 1fr); }
+  .editor .weekday-picks { gap: 3px; }
+  .editor .weekday-picks button { font-size: 11px; }
+  .editor .form-actions { bottom: -20px; }
+}
+.editor select {
+  appearance: none;
+  min-height: 44px;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b9b9ab' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+.modal.editor { max-width: 560px; }

@@ -1,13 +1,10 @@
 import type {ReactNode} from 'react';
-import {createPortal} from 'react-dom';
 import StreakFlame from './StreakFlame';
-import StreakCelebration,{STREAK_CELEBRATION_MS} from './StreakCelebration';
 import {trackingStreak} from '../../shared/streak';
 import {load} from '../storage';
 import {localDay} from '../engine';
 import {LOCAL_EVENT,REMOTE_EVENT} from '../sync/local';
 import {synchronize} from '../sync/engine';
-import {scopedKey} from '../accountScope';
 import {useEffect,useRef,useState} from 'react';
 import {Bell} from 'lucide-react';
 import {socialRequest,SOCIAL_EVENT,type SocialState} from '../social';
@@ -35,21 +32,16 @@ export default function SocialBar({accountActions}:{accountActions?:ReactNode}){
  const timezone=useRef<string|null>(null);
  const today=()=>timezone.current?new Intl.DateTimeFormat('en-CA',{timeZone:timezone.current,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()):localDay();
  const [localStreak,setLocalStreak]=useState(()=>trackingStreak(load().mapping,today()));
- const [celebration,setCelebration]=useState<{from:number;to:number}|null>(null);
  useEffect(()=>{
-  let previousMapping=load().mapping,timer:ReturnType<typeof setTimeout>|undefined;
+  let previousMapping=load().mapping;
   const refresh=(event:Event)=>{
    const mapping=load().mapping,previous=trackingStreak(previousMapping,today()),next=trackingStreak(mapping,today());setLocalStreak(next);
-   if(event.type===LOCAL_EVENT&&!previous.trackedToday&&next.trackedToday&&next.streak>0){
-    const key=scopedKey('streak-celebrated-'+today());
-    if(localStorage.getItem(key)!=='1'){localStorage.setItem(key,'1');setCelebration({from:next.streak-1,to:next.streak});clearTimeout(timer);timer=setTimeout(()=>setCelebration(null),STREAK_CELEBRATION_MS);}
-   }
    const changed=next.streak!==previous.streak||next.trackedToday!==previous.trackedToday;previousMapping=mapping;
    if(event.type===LOCAL_EVENT&&changed)void synchronize().then(()=>socialRequest()).catch(()=>{});
   };
   window.addEventListener(LOCAL_EVENT,refresh);window.addEventListener(REMOTE_EVENT,refresh);window.addEventListener(SOCIAL_EVENT,refresh);
   const tick=setInterval(()=>refresh(new Event('tick')),60000);
-  return()=>{clearTimeout(timer);clearInterval(tick);window.removeEventListener(LOCAL_EVENT,refresh);window.removeEventListener(REMOTE_EVENT,refresh);window.removeEventListener(SOCIAL_EVENT,refresh);};
+  return()=>{clearInterval(tick);window.removeEventListener(LOCAL_EVENT,refresh);window.removeEventListener(REMOTE_EVENT,refresh);window.removeEventListener(SOCIAL_EVENT,refresh);};
  },[]);
  useEffect(()=>{
   const refreshInterval=5*60_000;
@@ -83,5 +75,5 @@ export default function SocialBar({accountActions}:{accountActions?:ReactNode}){
   return()=>{alive=false;navigator.serviceWorker?.removeEventListener('message',openInbox);clearInterval(timer);window.removeEventListener(SOCIAL_EVENT,receive);window.removeEventListener('myspace-open-profile',show);window.removeEventListener('pointerdown',activity);window.removeEventListener('keydown',activity);window.removeEventListener('online',online);window.removeEventListener('focus',visible);document.removeEventListener('visibilitychange',visible);};
  },[]);
  const unread=(state?.notifications.filter(n=>!n.read).length||0)+(state?.friends.filter(f=>f.status==='pending'&&f.incoming&&!state.notifications.some(n=>n.kind==='friend_request'&&n.username===f.username&&!n.read)).length||0)+(state?.bestRequests.filter(r=>r.incoming).length||0);
- return <>{state&&!state.profile.avatarIntroEligible&&!avatarIntro&&!introLoading&&!open&&<NotificationPrompt/>}<button className="social-bell" aria-label={`Inbox${unread?`, ${unread} unread`:''}`} title={error||'Inbox'} onClick={()=>setOpen('notifications')}><Bell size={16}/>{unread>0&&<span className="social-unread">{unread>9?'9+':unread}</span>}</button><span className="social-streak" role="img" aria-label={`${localStreak.streak} day streak`} title={`${localStreak.streak} day streak`}><StreakFlame size={24}/>{localStreak.streak}</span>{open&&<FriendsPanel key={open} initial={state} initialTab={open} initialError={error} accountActions={accountActions} showAvatarIntro={avatarIntro} onDismissAvatarIntro={()=>setAvatarIntro(false)} close={()=>{setAvatarIntro(false);setOpen(null);}}/>}{celebration&&createPortal(<StreakCelebration from={celebration.from} to={celebration.to} dismiss={()=>setCelebration(null)}/>,document.body)}</>;
+ return <>{state&&!state.profile.avatarIntroEligible&&!avatarIntro&&!introLoading&&!open&&<NotificationPrompt/>}<button className="social-bell" aria-label={`Inbox${unread?`, ${unread} unread`:''}`} title={error||'Inbox'} onClick={()=>setOpen('notifications')}><Bell size={16}/>{unread>0&&<span className="social-unread">{unread>9?'9+':unread}</span>}</button><span className="social-streak" role="img" aria-label={`${localStreak.streak} day streak`} title={`${localStreak.streak} day streak`}><StreakFlame size={24}/>{localStreak.streak}</span>{open&&<FriendsPanel key={open} initial={state} initialTab={open} initialError={error} accountActions={accountActions} showAvatarIntro={avatarIntro} onDismissAvatarIntro={()=>setAvatarIntro(false)} close={()=>{setAvatarIntro(false);setOpen(null);}}/>}</>;
 }

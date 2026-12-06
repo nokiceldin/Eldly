@@ -48,3 +48,19 @@ it('merges different devices’ per-day visit records through the existing cloud
   expect(merged['checkly-data-v1'].mapping?.visits).toEqual({ '2026-12-05': true, '2026-12-06': true });
   expect(trackingStreak(merged['checkly-data-v1'].mapping, '2026-12-06').streak).toBe(2);
 });
+
+it('celebrates the first visible daily visit once, including when the visit was already recorded before mount', async () => {
+  const { claimVisitCelebration } = await import('./appVisit');
+  expect(claimVisitCelebration()).toBeNull();
+  recordAppVisit();
+  expect(claimVisitCelebration()).toEqual({from:0,to:1});
+  recordAppVisit();
+  expect(claimVisitCelebration()).toBeNull();
+  vi.setSystemTime(new Date('2026-12-06T18:00:00Z'));
+  recordAppVisit();
+  expect(claimVisitCelebration()).toEqual({from:1,to:2});
+  expect(claimVisitCelebration()).toBeNull();
+  setAccountScope('other-person');
+  recordAppVisit();
+  expect(claimVisitCelebration()).toEqual({from:0,to:1});
+});

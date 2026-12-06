@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import StreakCelebration from './components/StreakCelebration';
 import QuickTaskAdd from './components/QuickTaskAdd';
 import TaskColorPicker from './components/TaskColorPicker';
 import TaskColorSettings from './components/TaskColorSettings';
@@ -536,7 +538,7 @@ function Checklist({ onHome }: { onHome: () => void }) {
                   >
                     {r.title}
                     <small>
-                      {r.frequency === "monthly" ? "Monthly" : r.frequency === "daily"
+                      {r.frequency === "days" ? `Every ${r.interval} days` : r.frequency === "monthly" ? "Monthly" : r.frequency === "daily"
                         ? "Daily"
                         : r.weekdays
                             .map(
@@ -932,7 +934,7 @@ function currentDestination(): Destination {
   return destinations.some((d) => d.id === hash) ? hash as Destination : "home";
 }
 function App() {
-  useAppVisits();
+  const { celebration, dismissCelebration } = useAppVisits();
   const [destination, setDestination] = useState<Destination>(currentDestination);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -963,6 +965,8 @@ function App() {
     return <HomePage headingRef={heading} />;
   };
   return (
+    <>
+      {celebration && createPortal(<StreakCelebration {...celebration} dismiss={dismissCelebration}/>, document.body)}
     <div className="app-shell">
       {renderDestination()}
       <nav className="app-bottom-nav" aria-label="Main navigation">
@@ -977,6 +981,7 @@ function App() {
         </div>
       </nav>
     </div>
+    </>
   );
 }
 createRoot(document.getElementById("root")!).render(<><SiteAnalytics/><AccountBoundary><CloudBoundary><App /><RecapDialog /></CloudBoundary></AccountBoundary></>);
