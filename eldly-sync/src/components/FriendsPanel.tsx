@@ -1,3 +1,4 @@
+import {SoundtrackButton} from './Soundtrack';
 import AvatarIntro from './AvatarIntro';
 import FriendGiftAction,{FriendGiftReceived} from './FriendGiftAction';
 import ProfileSettings from './ProfileSettings';
@@ -12,7 +13,7 @@ import AvatarEditor from './AvatarEditor';
 
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {X,Users,UserRound,UserPlus,ArrowRight,Check,Pencil,UserMinus} from 'lucide-react';
+import {Bell,X,Users,UserRound,UserPlus,ArrowRight,Check,Pencil,UserMinus} from 'lucide-react';
 import {socialRequest,SOCIAL_EVENT,type SocialState} from '../social';
 import {formatPoints} from '../points';
 export default function FriendsPanel({initial,initialTab,initialError,close,accountActions,showAvatarIntro=false,onDismissAvatarIntro=()=>{}}:{initial:SocialState|null;initialTab:'profile'|'friends'|'notifications'|'coins';initialError:string;close:()=>void;accountActions?:import('react').ReactNode;showAvatarIntro?:boolean;onDismissAvatarIntro?:()=>void}){
@@ -48,6 +49,15 @@ export default function FriendsPanel({initial,initialTab,initialError,close,acco
   <header className="social-heading"><h2 id="social-title">{inbox?'Inbox':'Profile'}</h2><button onClick={close} aria-label={inbox?'Close inbox':'Close profile'}><X size={21}/></button></header>
   {!inbox&&<nav className="social-tabs" aria-label="Profile sections">{([['profile','Profile',UserRound],['friends','Friends',Users]] as const).map(([id,label,Icon])=><button key={id} aria-label={label} title={label} aria-pressed={tab===id} onClick={()=>{onDismissAvatarIntro();setTab(id);setConfirm(null);}}><Icon size={19}/><span>{label}</span></button>)}</nav>}
 
+  {tab==='profile'&&<section className="mobile-profile-settings" aria-label="Quick settings">
+   <h3>Quick settings</h3>
+   <button className="settings-row" onClick={()=>{onDismissAvatarIntro();setTab('notifications');setConfirm(null);}}>
+    <Bell size={18}/><span className="settings-row-copy"><strong>Notifications</strong><small>Messages, updates & reminders</small></span>
+    {!!state?.notifications.some(n=>!n.read)&&<span className="settings-unread">{state.notifications.filter(n=>!n.read).length}</span>}<ArrowRight size={16}/>
+   </button>
+   <SoundtrackButton expanded/>
+  </section>}
+  {inbox&&<button className="mobile-profile-back" onClick={()=>setTab('profile')}>← Back to profile</button>}
   {error&&<p className="social-error" role="alert">{error}<button disabled={busy} onClick={()=>void act({action:'visit',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone})}>Retry</button></p>}
   {message&&<p className="social-success" role="status">{message}</p>}
   {!state?<p className="social-empty">Loading…</p>:<>

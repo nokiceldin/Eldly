@@ -5,7 +5,7 @@ import { configureMixingAudio } from '../sounds';
 
 /** One player lives above all app pages; the preference belongs to this account/device. */
 const SoundtrackContext=createContext({enabled:false,toggle:()=>{}});
-export function SoundtrackButton(){const {enabled,toggle}=useContext(SoundtrackContext);return <button type="button" className="soundtrack-toggle" aria-label={enabled?'Turn background music off':'Turn background music on'} aria-pressed={enabled} onClick={toggle}>{enabled?<Music2 size={18}/>:<VolumeX size={18}/>}</button>;}
+export function SoundtrackButton({expanded=false}:{expanded?:boolean}){const {enabled,toggle}=useContext(SoundtrackContext);return <button type="button" className={expanded?"soundtrack-toggle settings-row":"soundtrack-toggle"} aria-label={enabled?'Turn background music off':'Turn background music on'} aria-pressed={enabled} onClick={toggle}>{enabled?<Music2 size={18}/>:<VolumeX size={18}/>}{expanded&&<><span className="settings-row-copy"><strong>Background music</strong><small>A little atmosphere while you work</small></span><span className="settings-state">{enabled?"On":"Off"}</span></>}</button>;}
 export default function Soundtrack({children}:{children:ReactNode}) {
  const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem(scopedKey('soundtrack-enabled'))==='true';}catch{return false;}});
  const [quiet,setQuiet]=useState(()=>window.location.hash.split('/')[0]==='#journal');
