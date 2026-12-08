@@ -64,3 +64,14 @@ it('celebrates the first visible daily visit once, including when the visit was 
   recordAppVisit();
   expect(claimVisitCelebration()).toEqual({from:0,to:1});
 });
+
+it('keeps dismissed recaps when an older task or tracker snapshot is saved', () => {
+  const stale = load();
+  persist({...stale, recapSeen:{'week:2026-11-23':true}});
+  persist({...stale, sound:!stale.sound});
+  expect(load().recapSeen).toEqual({'week:2026-11-23':true});
+  persist({...stale, recapSeen:{'week:2026-11-30':true}});
+  expect(load().recapSeen).toEqual({'week:2026-11-23':true,'week:2026-11-30':true});
+  setAccountScope('other-person');
+  expect(load().recapSeen).toBeUndefined();
+});

@@ -4,7 +4,7 @@ import {personalRecommendations,schedulePersonalGoal} from '../personalRecaps';
 import PersonalWeeklyStory from './PersonalWeeklyStory';
 import {readCoinPolicy,COIN_CONTROL_EVENT} from '../coinControl';
 import CoinRecap from './CoinRecap';
-import { isPersonalOwner } from "../accountScope";
+import { scopedKey, isPersonalOwner } from "../accountScope";
 import { getHabits, mappingStart, emptyMapping } from "../mapping";
 import PersonalGoalsPanel from "./PersonalGoalsPanel";
 import WeeklyRecap from "./WeeklyRecap";
@@ -26,6 +26,7 @@ export default function RecapDialog() {
   const [error, setError] = useState("");
   const [emptyOpen,setEmptyOpen]=useState(false);
   const [applied,setApplied] = useState<string[]>([]);
+  const dismissed = useRef(new Set<string>());
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const refresh = () => { try { const latest = load(); if (isPersonalOwner()&&!latest.goalPlans?.length) { persist({ ...latest, goalPlans: [initialGoalPlan(latest)] }); } setData(load()); setToday(localDay());setHour(new Date().getHours()); } catch { /* Existing save errors are displayed by the app. */ } };
@@ -40,7 +41,10 @@ export default function RecapDialog() {
     const stopReleaseTimer = onWeeklyRecapRelease(refresh);
     return () => { stopReleaseTimer(); window.clearInterval(timer); window.removeEventListener(COIN_CONTROL_EVENT,refresh);window.removeEventListener(LOCAL_EVENT, refresh); window.removeEventListener(REMOTE_EVENT, refresh); window.removeEventListener("storage", refresh); window.removeEventListener("focus", refresh); window.removeEventListener("eldly-open-recaps", open); };
   }, []);
-  const queue = data ? manual ?? pendingRecaps(data, today, hour) : [];
+  const queue = data ? manual ?? pendingRecaps(data, today, hour).filter(window => {
+    if (dismissed.current.has(window.id)) return false;
+    try { return localStorage.getItem(scopedKey('recap-dismissed:' + window.id)) !== '1'; } catch { return true; }
+  }) : [];
   const current = queue[0];
   const recap = data && current ? buildRecap(data, current, today) : null;
   useLayoutEffect(() => {
@@ -48,13 +52,15 @@ export default function RecapDialog() {
   }, [current?.id,emptyOpen]);
   function dismiss() {
     if (!current) return;
+    dismissed.current.add(current.id);
+    try { localStorage.setItem(scopedKey('recap-dismissed:' + current.id), '1'); } catch { /* The in-memory guard still prevents repeats this visit. */ }
     try {
       const latest = load();
       persist({ ...latest, recapSeen: { ...latest.recapSeen, [current.id]: true } });
       setData(load());
-      if (manual) setManual(manual.length > 1 ? manual.slice(1) : null);
+      if (manual) setManual(null);
       setError("");
-    } catch { setError("Could not save. Please try again."); }
+    } catch { setData(previous => previous ? {...previous, recapSeen: {...previous.recapSeen, [current.id]:true}} : previous); if (manual) setManual(null); }
   }
   if (!recap) return emptyOpen?<dialog ref={dialog} className="recap-dialog recap-empty" aria-labelledby="empty-recap-title" onCancel={e=>{e.preventDefault();setEmptyOpen(false);setManual(null);}}><header className="recap-heading"><h2 id="empty-recap-title">No recaps yet</h2><button aria-label="Close recap" onClick={()=>{setEmptyOpen(false);setManual(null);}}><X size={22}/></button></header><p>Your first recap will be ready next week.</p><button className="recap-done" onClick={()=>{setEmptyOpen(false);setManual(null);}}>Done</button></dialog>:null;
   const personal=!isPersonalOwner();
