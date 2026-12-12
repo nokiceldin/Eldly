@@ -1,10 +1,12 @@
-import { scopedKey } from "../accountScope";
+import { scopedKey, canUsePacking } from "../accountScope";
+import { validPackingState, cleanPackingReferences } from '../packly/schema';
 import { retainChecklist, validate } from '../storage';
 export const LOCAL_EVENT = 'eldly-local-save';
 export const REMOTE_EVENT = 'eldly-cloud-update';
 const KEY = 'checkly-data-v1';
 export type Snapshot = Record<string, unknown>;
 export function writeLocal(key: string, value: unknown) {
+  if (key === 'packly-v1' && !canUsePacking()) return;
   const text = JSON.stringify(value);
   if (localStorage.getItem(scopedKey(key)) === text) return;
   localStorage.setItem(scopedKey(key), text);
@@ -12,22 +14,25 @@ export function writeLocal(key: string, value: unknown) {
 }
 export function snapshot(): Snapshot {
   const raw = localStorage.getItem(scopedKey(KEY));
-  return raw ? retainSnapshot({ [KEY]: JSON.parse(raw) }) : {};
+  const packing = canUsePacking() ? localStorage.getItem(scopedKey('packly-v1')) : null;
+  return retainSnapshot({ ...(raw ? { [KEY]: JSON.parse(raw) } : {}), ...(packing ? { 'packly-v1': JSON.parse(packing) } : {}) });
 }
 export function validateSnapshot(value: unknown): value is Snapshot {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const s = value as Snapshot;
   if (Object.keys(s).some(k => k !== KEY && k !== 'packly-v1')) return false;
-  return s[KEY] === undefined || validate(s[KEY]);
+  return (s[KEY] === undefined || validate(s[KEY])) && (!canUsePacking() || s['packly-v1'] === undefined || validPackingState(cleanPackingReferences(s['packly-v1'])));
 }
 export function retainSnapshot(s: Snapshot, advance = true): Snapshot {
   if (!validateSnapshot(s)) throw Error('Cloud data is incompatible. Your local data has been kept.');
   const checklist = s[KEY];
-  return validate(checklist) ? { [KEY]: retainChecklist(checklist, advance) } : {};
+  return { ...(validate(checklist) ? { [KEY]: retainChecklist(checklist, advance) } : {}), ...(canUsePacking() && validPackingState(cleanPackingReferences(s['packly-v1'])) ? { 'packly-v1': cleanPackingReferences(s['packly-v1']) } : {}) };
 }
 export function pruneLocalHistory() {
-  localStorage.removeItem(scopedKey('packly-v1'));
-  localStorage.removeItem(scopedKey('packly-recovery-v1'));
+  if (!canUsePacking()) {
+    localStorage.removeItem(scopedKey('packly-v1'));
+    localStorage.removeItem(scopedKey('packly-recovery-v1'));
+  }
   const backupKey = scopedKey('eldly-before-shared-v2');
   const previousBackup = localStorage.getItem(backupKey);
   if (previousBackup) {
@@ -48,12 +53,16 @@ export function pruneLocalHistory() {
 }
 export function restore(s: Snapshot) {
   const retained = retainSnapshot(s);
-  localStorage.removeItem(scopedKey('packly-v1'));
-  const key = scopedKey(KEY);
-  const next = KEY in retained ? JSON.stringify(retained[KEY]) : null;
-  if (localStorage.getItem(key) === next) return;
-  if (next === null) localStorage.removeItem(key);
-  else localStorage.setItem(key, next);
+  let changed = false;
+  for (const name of [KEY, 'packly-v1']) {
+    const key = scopedKey(name);
+    const next = name in retained ? JSON.stringify(retained[name]) : null;
+    if (localStorage.getItem(key) === next) continue;
+    if (next === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, next);
+    changed = true;
+  }
+  if (!changed) return;
   window.dispatchEvent(new Event(REMOTE_EVENT));
 }
 export function exportDevice() {

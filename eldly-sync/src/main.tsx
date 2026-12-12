@@ -8,7 +8,7 @@ import DailyAppShortcut from './components/DailyAppShortcut';
 import SiteAnalytics from './components/SiteAnalytics';
 import HomePage from "./components/HomePage";
 import { useAppVisits } from './useAppVisits';
-import { isPersonalOwner, canUseJournal, accountHomeName } from "./accountScope";
+import { isPersonalOwner, canUseJournal, canUsePacking, accountHomeName } from "./accountScope";
 import AccountBoundary from "./components/AccountBoundary";
 import { TaskDragArea, TaskDropDay, DraggableTask } from "./components/TaskDrag";
 import { moveTaskOccurrence } from "./taskMoves";
@@ -69,6 +69,7 @@ import {
 import { load, persist, download, retainChecklist, validate } from "./storage";
 import { playFeedback } from "./sounds";
 import AppIcon from "./components/AppIcon";
+import PacklyPage from "./packly/App";
 import JournalPage from "./components/JournalPage";
 import ProgressPage from "./components/ProgressPage";
 import RecapDialog from "./components/RecapDialog";
@@ -920,16 +921,18 @@ function Checklist({ onHome }: { onHome: () => void }) {
     </MotionConfig>
   );
 }
-type Destination = "home" | "checkly" | "progress" | "mapping" | "journal";
+type Destination = "home" | "checkly" | "progress" | "mapping" | "journal" | "packly";
 const destinations = [
   { id: "checkly", emoji: "✅", title: "Check", description: "Tasks to do" },
   { id: "mapping", emoji: "🗺️", title: "Track", description: "Habits to log" },
   { id: "progress", emoji: "📈", title: "Data", description: "See how you’re doing" },
+  { id: "packly", emoji: "🎒", title: "Pack", description: "Everything for your next trip" },
   { id: "journal", emoji: "📖", title: "Journal", description: "A little room for yourself" },
 ] as const;
 function currentDestination(): Destination {
   const section = window.location.hash.slice(1).split("/")[0];
   const hash = section === "trackly" ? "mapping" : section;
+  if (hash === "packly" && !canUsePacking()) return "home";
   if (hash === "journal" && !canUseJournal()) return "home";
   return destinations.some((d) => d.id === hash) ? hash as Destination : "home";
 }
@@ -955,12 +958,14 @@ function App() {
     { id: "checkly", title: "Check", href: "#checkly" },
     { id: "mapping", title: "Track", href: "#trackly" },
     { id: "progress", title: "Data", href: "#progress" },
+    { id: "packly", title: "Pack", href: "#packly" },
     { id: "journal", title: "Journal", href: "#journal" },
-  ] as const).filter(item => item.id !== "journal" || canUseJournal());
+  ] as const).filter(item => (item.id !== "journal" || canUseJournal()) && (item.id !== "packly" || canUsePacking()));
   const renderDestination = () => {
     if (destination === "checkly") return <Checklist onHome={goHome} />;
     if (destination === "mapping") return <MappingPage onHome={goHome} />;
     if (destination === "progress") return <ProgressPage onHome={goHome} />;
+    if (destination === "packly" && canUsePacking()) return <PacklyPage onHome={goHome} />;
     if (destination === "journal") return <JournalPage onHome={goHome} />;
     return <HomePage headingRef={heading} />;
   };

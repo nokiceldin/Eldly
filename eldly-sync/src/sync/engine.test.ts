@@ -1,3 +1,5 @@
+import {setAccountScope} from '../accountScope';
+import {initialState} from '../packly/data';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc=vi.hoisted(()=>vi.fn());vi.mock('./client',()=>({supabase:{rpc},cloudNamespace:'test'}));
 import {capture,enrolled,pull,start,synchronize,initialize} from './engine';
@@ -106,4 +108,15 @@ it('uploads journal writing from a phone and refreshes an already enrolled lapto
  const b=snapshot()['checkly-data-v1'] as Data;
  writeLocal('checkly-data-v1',{...b,journal:{pages:[{...phone,text:phone.text+' and continued on my laptop'}]}});capture();await synchronize();
  use(localA);await synchronize();expect((snapshot()['checkly-data-v1'] as Data).journal?.pages[0].text).toBe('Written on my phone and continued on my laptop');
+});
+
+it('syncs owner packing edits across devices and keeps them after capture',async()=>{
+ setAccountScope('owner',true);
+ try {
+  writeLocal('packly-v1',initialState);await initialize(true);
+  const edited={...initialState,trips:initialState.trips.map(t=>({...t,name:'Weekend tournament'}))};
+  writeLocal('packly-v1',edited);capture();await synchronize();await synchronize();
+  use(localB);start(await pull());expect(snapshot()['packly-v1']).toEqual(edited);
+  capture();expect(snapshot()['packly-v1']).toEqual(edited);
+ } finally {setAccountScope('guest');}
 });

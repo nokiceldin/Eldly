@@ -1,4 +1,4 @@
-import { scopedKey, scopeEpoch, accountScope, isPersonalOwner } from "../accountScope";
+import { scopedKey, scopeEpoch, accountScope, isPersonalOwner, canUsePacking } from "../accountScope";
 import { supabase, cloudNamespace } from './client';
 import { apply, acknowledge, diff, flatten, inflate, type Change, type Records } from './records';
 import { snapshot, restore, validateSnapshot, retainSnapshot, pruneLocalHistory, type Snapshot } from './local';
@@ -16,7 +16,7 @@ function retainState(state: State): State {
   const merged = retainedRecords(apply(state.mirror, state.pending));
   const pending = state.pending.flatMap(change => {
     const path = JSON.parse(change.key) as string[];
-    if (path[0] === 'packly-v1' || (path[1] === 'journal' && !isPersonalOwner())) return [];
+    if ((path[0] === 'packly-v1' && !canUsePacking()) || (path[1] === 'journal' && !isPersonalOwner())) return [];
     if (!['tasks', 'overrides', 'routines'].includes(path[1])) return [change];
     if (path.length === 2 && change.key in merged) return [{ ...change, value: merged[change.key], deleted: false }];
     const taskKey = JSON.stringify(path.slice(0, 3));

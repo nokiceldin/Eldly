@@ -35,6 +35,21 @@ it('limits journal reads and writes to the owner',async()=>{
   expect(stored.value.node).toBe(allowed?'list':'object');
  }
 });
+it('limits packing reads and writes to the owner',async()=>{
+ const key='["packly-v1"]';
+ await db.query('select myspace_account_apply($1,$2::jsonb)',[friend,JSON.stringify([{record_key:key,value:{node:'object'}}])]);
+ for(const [username,id,allowed] of [['friend',friend,false],['owner',owner,true]]){
+  const login=await call('login',{body:{email:username,password:'testing-password'}});
+  const cookie=login.headers['Set-Cookie'].split(';')[0];
+  const rpc=(name,args)=>call('rpc',{cookie,body:{name,args}});
+  const change={record_key:key,value:{node:'list',order:[]}};
+  expect((await rpc('eldinos_account_apply',{changes:[change]})).statusCode).toBe(200);
+  const {records}=(await rpc('eldinos_account_pull',{after_revision:0})).body.data;
+  expect(records.some(row=>row.record_key===key)).toBe(allowed);
+  const [stored]=(await db.query('select value from eldinos_account_records where user_id=$1 and record_key=$2',[id,key])).rows;
+  expect(stored.value.node).toBe(allowed?'list':'object');
+ }
+});
 it('hard deletes expired finished tasks and orders a fresh sync snapshot while preserving overdue work',async()=>{
  const account=await call('register',{body:{username:'retention_test',password:'retention-test-password',avatarId:'cedar'}});
  const cookie=account.headers['Set-Cookie'].split(';')[0];

@@ -1,9 +1,9 @@
 import { useId } from 'react';
 
-type AppName = "checkly" | "progress" | "mapping" | "journal";
+type AppName = "checkly" | "progress" | "mapping" | "journal" | "packly";
 /** Shared dimensional app tiles. */
 export default function AppIcon({ app }: { app: AppName }) {
-  const palette = { journal: ["#c2a38c", "#92715e", "#89654e"], checkly: ["#89d68c", "#3a9b60", "#39965a"], progress: ["#7eaffb", "#4672d6", "#4a77d9"], mapping: ["#f1cf76", "#d89745", "#cc8d3c"] }[app];
+  const palette = { packly: ["#b7a1f2", "#7961c8", "#7056b5"], journal: ["#c2a38c", "#92715e", "#89654e"], checkly: ["#89d68c", "#3a9b60", "#39965a"], progress: ["#7eaffb", "#4672d6", "#4a77d9"], mapping: ["#f1cf76", "#d89745", "#cc8d3c"] }[app];
   // Hidden shortcuts and the bottom bar can render the same app at once.
   // Each SVG needs its own paint/filter IDs so it never references a hidden SVG.
   const id = `app-icon-${app}-${useId().replaceAll(':', '')}`;
@@ -18,6 +18,12 @@ export default function AppIcon({ app }: { app: AppName }) {
     <rect x="4" y="3" width="88" height="88" rx="26" fill={`url(#${id}-bg)`} />
     <rect x="4.8" y="3.8" width="86.4" height="86.4" rx="25.2" stroke={`url(#${id}-rim)`} strokeWidth="1.6" />
     <g filter={`url(#${id}-shadow)`}>
+      {app === "packly" && <>
+        <path d="M38 29v-3a10 10 0 0 1 20 0v3" stroke="#fff" strokeWidth="5" />
+        <rect x="26" y="29" width="44" height="46" rx="13" fill="#fff" />
+        <rect x="33" y="49" width="30" height="19" rx="6" fill={palette[2]} />
+        <path d="M39 55h18" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+      </>}
       {app === "journal" && <>
         <path d="M48 33c-8-7-18-8-25-5v39c8-3 17-2 25 4 8-6 17-7 25-4V28c-7-3-17-2-25 5Z" fill="#fff9e8" />
         <path d="M48 34v36M30 39l11 3m-11 7 11 3m14-10 11-3m-11 13 11-3" stroke={palette[2]} strokeWidth="2.4" strokeLinecap="round" />

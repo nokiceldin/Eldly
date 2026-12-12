@@ -98,18 +98,7 @@ language sql stable set search_path='' as $$
   select case when journal_access then data else jsonb_set(data, '{records}', coalesce((
     select jsonb_agg(record) from jsonb_array_elements(data->'records') as records(record)
     where (record->>'record_key')::jsonb->>1 is distinct from 'journal'
+      and (record->>'record_key')::jsonb->>0 is distinct from 'packly-v1'
   ), '[]'::jsonb)) end from snapshot;
 $$;
 revoke all on function public.myspace_current_pull(uuid,bigint,boolean) from public;
-
-DO $remove_packing$
-begin
-  if not exists (select 1 from public.myspace_app_migrations where name='remove-packing-v1') then
-    update public.eldinos_account_state s set revision=revision+1,retention_revision=revision+1
-    where exists (select 1 from public.eldinos_account_records r
-      where r.user_id=s.user_id and r.record_key::jsonb->>0='packly-v1');
-    delete from public.eldinos_account_records where record_key::jsonb->>0='packly-v1';
-    insert into public.myspace_app_migrations(name) values ('remove-packing-v1');
-  end if;
-end;
-$remove_packing$;

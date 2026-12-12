@@ -11,7 +11,7 @@ const publicUser=row=>({id:row.id,email:`${row.username}@accounts.eldinos.invali
 const accessibleRecords=(records,owner)=>records.filter(record=>{
  try{
   const [app,section]=JSON.parse(record.record_key);
-  return app!=='packly-v1'&&(owner||app!=='checkly-data-v1'||section!=='journal');
+  return owner||(app!=='packly-v1'&&(app!=='checkly-data-v1'||section!=='journal'));
  }catch{return true;}
 });
 export function createAccountHandler(sql){

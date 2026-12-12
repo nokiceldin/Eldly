@@ -5,7 +5,7 @@ vi.mock('./client',()=>({configured:true}));
 vi.mock('./engine',()=>({capture:vi.fn(),enrolled:()=>true,hasLocalData:()=>true,pull:vi.fn(),start:vi.fn(),initialize:vi.fn(),synchronize:mock.sync}));
 vi.mock('./legacy',()=>({recoverLegacyPending:vi.fn()}));
 vi.mock('../storage',()=>({load:()=>({}),persist:vi.fn()}));
-vi.mock('../accountScope',()=>({isGuest:()=>false,isPersonalOwner:()=>false,scopeEpoch:()=>1,scopedKey:(s:string)=>s}));
+vi.mock('../accountScope',()=>({isGuest:()=>false,canUsePacking:()=>false,isPersonalOwner:()=>false,scopeEpoch:()=>1,scopedKey:(s:string)=>s}));
 vi.mock('./local',()=>({exportDevice:vi.fn(),LOCAL_EVENT:'local-save'}));
 import {CloudBoundary} from './CloudBoundary';
 beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(new Date('2026-10-26T12:00:00'));mock.sync.mockReset();mock.setters=[];mock.cleanups=[];vi.stubGlobal('window',new EventTarget());vi.stubGlobal('document',Object.assign(new EventTarget(),{visibilityState:'visible'}));vi.stubGlobal('navigator',{onLine:true});});
