@@ -13,6 +13,7 @@ beforeAll(async()=>{
  await db.query('select eldly_shared_initialize($1::jsonb)',[JSON.stringify(records)]);
  await db.exec(readFileSync(new URL('../../supabase/accounts.sql',import.meta.url),'utf8'));
  await db.exec(readFileSync(new URL('../../supabase/activate-accounts.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../../supabase/presentation-claims.sql',import.meta.url),'utf8'));
 },20000);
 afterAll(async()=>{await db?.close();});
 describe('private account migration and authorization',()=>{
@@ -39,4 +40,16 @@ describe('private account migration and authorization',()=>{
   await expect(db.query('select eldinos_account_apply($1::jsonb)',[JSON.stringify([{record_key:'["other"]',value:{}}])])).rejects.toThrow();
   expect((await db.query<{data:any}>('select eldinos_account_pull(0) as data')).rows[0].data).toEqual(before);
  });
+});
+
+it('claims popup receipts once across sessions while isolating accounts',async()=>{
+ for(const key of ['streak:2026-12-14','week:2026-12-07']){
+  await asUser(owner);
+  expect((await db.query<{won:boolean}>('select eldinos_account_claim_presentation($1) as won',[key])).rows[0].won).toBe(true);
+  await asUser(owner);
+  expect((await db.query<{won:boolean}>('select eldinos_account_claim_presentation($1) as won',[key])).rows[0].won).toBe(false);
+  await asUser(friend);
+  expect((await db.query<{won:boolean}>('select eldinos_account_claim_presentation($1) as won',[key])).rows[0].won).toBe(true);
+ }
+ await expect(db.query('select * from eldinos_presentation_claims')).rejects.toThrow();
 });

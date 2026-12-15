@@ -1,10 +1,11 @@
+import { claimPresentation } from '../presentationClaims';
 import { onWeeklyRecapRelease } from '../weeklyRecapTimer';
 import RecapPicker from './RecapPicker';
 import {personalRecommendations,schedulePersonalGoal} from '../personalRecaps';
 import PersonalWeeklyStory from './PersonalWeeklyStory';
 import {readCoinPolicy,COIN_CONTROL_EVENT} from '../coinControl';
 import CoinRecap from './CoinRecap';
-import { scopedKey, isPersonalOwner } from "../accountScope";
+import { scopedKey, isPersonalOwner, scopeEpoch } from "../accountScope";
 import { getHabits, mappingStart, emptyMapping } from "../mapping";
 import PersonalGoalsPanel from "./PersonalGoalsPanel";
 import WeeklyRecap from "./WeeklyRecap";
@@ -21,7 +22,9 @@ const labels = { week: "Weekly", month: "Monthly", year: "Yearly" };
 export default function RecapDialog() {
   const [data, setData] = useState<Data | null>(null);
   const [today, setToday] = useState(localDay());
+  const [claimAttempt,setClaimAttempt]=useState(0);
   const [hour,setHour]=useState(()=>new Date().getHours());
+  const [automatic,setAutomatic]=useState<RecapWindow|null>(null);
   const [manual, setManual] = useState<RecapWindow[] | null>(null);
   const [error, setError] = useState("");
   const [emptyOpen,setEmptyOpen]=useState(false);
@@ -29,7 +32,7 @@ export default function RecapDialog() {
   const dismissed = useRef(new Set<string>());
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const refresh = () => { try { const latest = load(); if (isPersonalOwner()&&!latest.goalPlans?.length) { persist({ ...latest, goalPlans: [initialGoalPlan(latest)] }); } setData(load()); setToday(localDay());setHour(new Date().getHours()); } catch { /* Existing save errors are displayed by the app. */ } };
+    const refresh = () => { try { const latest = load(); if (isPersonalOwner()&&!latest.goalPlans?.length) { persist({ ...latest, goalPlans: [initialGoalPlan(latest)] }); } setData(load()); setToday(localDay());setHour(new Date().getHours());setClaimAttempt(n=>n+1); } catch { /* Existing save errors are displayed by the app. */ } };
     const open = () => { refresh(); const windows=releasedRecapWindows(localDay(),new Date().getHours()).filter(w=>w.range.to>=mappingStart(load().mapping||emptyMapping()));setManual(windows);setEmptyOpen(windows.length===0); };
     refresh();
     window.addEventListener(COIN_CONTROL_EVENT,refresh);window.addEventListener(LOCAL_EVENT, refresh);
@@ -45,13 +48,29 @@ export default function RecapDialog() {
     if (dismissed.current.has(window.id)) return false;
     try { return localStorage.getItem(scopedKey('recap-dismissed:' + window.id)) !== '1'; } catch { return true; }
   }) : [];
-  const current = queue[0];
+  const candidate=queue[0];
+  const current = manual ? candidate : automatic;
+  useEffect(()=>{
+    if(manual || automatic || !candidate)return;
+    let alive=true;
+    const epoch=scopeEpoch();
+    claimPresentation(candidate.id).then(claimed=>{
+      if(!alive || epoch!==scopeEpoch())return;
+      if(claimed)setAutomatic(candidate);
+      // Record presentation immediately; dismissal is not required for deduplication.
+      const latest=load();
+      persist({...latest,recapSeen:{...latest.recapSeen,[candidate.id]:true}});
+      setData(load());
+    }).catch(()=>{ /* Suppress automatic popups until an account claim can be verified. */ });
+    return()=>{alive=false;};
+  },[candidate?.id,manual,automatic,claimAttempt]);
   const recap = data && current ? buildRecap(data, current, today) : null;
   useLayoutEffect(() => {
     if ((current || emptyOpen) && !dialog.current?.open) dialog.current?.showModal();
   }, [current?.id,emptyOpen]);
   function dismiss() {
     if (!current) return;
+    setAutomatic(null);
     dismissed.current.add(current.id);
     try { localStorage.setItem(scopedKey('recap-dismissed:' + current.id), '1'); } catch { /* The in-memory guard still prevents repeats this visit. */ }
     try {
@@ -89,6 +108,6 @@ export default function RecapDialog() {
     })}</tbody></table></div></section>}
     {personal&&recap.period!=="week"&&data?.mapping&&<PersonalGoalsPanel range={recap.range} mapping={data.mapping}/>}
     {error && <p role="alert">{error}</p>}
-    <button className="recap-done" onClick={dismiss}>{queue.length > 1 ? "Next recap" : "Done"}<ChevronRight size={18} /></button>
+    <button className="recap-done" onClick={dismiss}>{queue.length > (manual ? 1 : 0) ? "Next recap" : "Done"}<ChevronRight size={18} /></button>
   </dialog>;
 }

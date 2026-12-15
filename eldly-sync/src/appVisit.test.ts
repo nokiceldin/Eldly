@@ -1,3 +1,4 @@
+import { supabase } from './sync/client';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { setAccountScope } from './accountScope';
 import { load, persist, validate } from './storage';
@@ -8,13 +9,14 @@ import { flatten, inflate, apply, diff } from './sync/records';
 const values = new Map<string, string>();
 beforeEach(() => {
   values.clear();
+  vi.spyOn(supabase,'rpc').mockResolvedValue({data:true});
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-05T18:00:00Z'));
   vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key) });
   vi.stubGlobal('window', new EventTarget());
   setAccountScope('guest');
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); setAccountScope('guest'); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); setAccountScope('guest'); });
 
 it('records opening once per day without adding a habit or changing its entries', () => {
   recordAppVisit();
@@ -51,18 +53,18 @@ it('merges different devices’ per-day visit records through the existing cloud
 
 it('celebrates the first visible daily visit once, including when the visit was already recorded before mount', async () => {
   const { claimVisitCelebration } = await import('./appVisit');
-  expect(claimVisitCelebration()).toBeNull();
+  expect(await claimVisitCelebration()).toBeNull();
   recordAppVisit();
-  expect(claimVisitCelebration()).toEqual({from:0,to:1});
+  expect(await claimVisitCelebration()).toEqual({from:0,to:1});
   recordAppVisit();
-  expect(claimVisitCelebration()).toBeNull();
+  expect(await claimVisitCelebration()).toBeNull();
   vi.setSystemTime(new Date('2026-12-06T18:00:00Z'));
   recordAppVisit();
-  expect(claimVisitCelebration()).toEqual({from:1,to:2});
-  expect(claimVisitCelebration()).toBeNull();
+  expect(await claimVisitCelebration()).toEqual({from:1,to:2});
+  expect(await claimVisitCelebration()).toBeNull();
   setAccountScope('other-person');
   recordAppVisit();
-  expect(claimVisitCelebration()).toEqual({from:0,to:1});
+  expect(await claimVisitCelebration()).toEqual({from:0,to:1});
 });
 
 it('keeps dismissed recaps when an older task or tracker snapshot is saved', () => {

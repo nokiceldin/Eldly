@@ -1,4 +1,7 @@
+import { endRoutines, restoreRoutines } from './routineManagement';
 import { createPortal } from 'react-dom';
+import RoutineManager from './components/RoutineManager';
+import HomeLink from './components/HomeLink';
 import StreakCelebration from './components/StreakCelebration';
 import QuickTaskAdd from './components/QuickTaskAdd';
 import TaskColorPicker from './components/TaskColorPicker';
@@ -31,7 +34,7 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-  Repeat2,
+  Settings,
   Trash2,
   ArrowUp,
   ArrowDown,
@@ -327,7 +330,7 @@ function Checklist({ onHome }: { onHome: () => void }) {
     <MotionConfig reducedMotion="user">
         <header className="note-toolbar week-toolbar">
           <div className="check-toolbar-inner">
-          <button className="toolbar-button eldly-home-button" aria-label={`Back to ${accountHomeName()} home`} onClick={onHome}><Home size={20} /></button>
+          <HomeLink className="eldly-home-button" onClick={onHome} />
           <nav className="week-switcher" aria-label="Week navigation">
             <button
               className="week-arrow"
@@ -359,10 +362,11 @@ function Checklist({ onHome }: { onHome: () => void }) {
           <button type="button" className="check-add-task" aria-label="Add a task" onClick={() => setEditor({date:today,quick:true})}><Plus size={21}/></button>
           <button
             className="toolbar-button toolbar-options"
-            aria-label="More options"
+            aria-label="Options"
+            title="Options"
             onClick={() => tools.current?.showModal()}
           >
-            Options
+            <Settings size={21} aria-hidden="true" />
           </button>
           </div>
           </div>
@@ -521,70 +525,18 @@ function Checklist({ onHome }: { onHome: () => void }) {
             <X size={21} />
           </button>
         </header>
+        {undoAction && <div className="routine-undo" role="status"><span>{undoAction.label}</span><button type="button" onClick={() => { setData(d => undoAction.restore(d)); clearUndo(); }}>Undo</button></div>}
         <TaskColorSettings settings={data.taskColorSettings} onChange={settings=>setData(d=>({...d,taskColorSettings:{...settings,usage:d.taskColorSettings?.usage}}))}/>
-        <details className="option-group">
-          <summary>
-            Repeating tasks <Repeat2 size={16} />
-          </summary>
-          <div className="option-content">
-            {data.routines
-              .filter((r) => !r.end)
-              .map((r) => (
-                <div className="routine-item" key={r.id}>
-                  <button
-                    onClick={() => {
-                      tools.current?.close();
-                      setEditor({ routine: r, date: today });
-                    }}
-                  >
-                    {r.title}
-                    <small>
-                      {r.frequency === "days" ? `Every ${r.interval} days` : r.frequency === "monthly" ? "Monthly" : r.frequency === "daily"
-                        ? "Daily"
-                        : r.weekdays
-                            .map(
-                              (i) =>
-                                [
-                                  "Mon",
-                                  "Tue",
-                                  "Wed",
-                                  "Thu",
-                                  "Fri",
-                                  "Sat",
-                                  "Sun",
-                                ][i],
-                            )
-                            .join(", ")}
-                      {routineSuffix(r)}
-                      {r.paused ? " · paused" : ""}
-                    </small>
-                  </button>
-                  <button
-                    className="quiet-action"
-                    onClick={() =>
-                      setData((d) => ({
-                        ...d,
-                        routines: d.routines.map((x) =>
-                          x.id === r.id ? setPaused(x, !x.paused, today) : x,
-                        ),
-                      }))
-                    }
-                  >
-                    {r.paused ? "Resume" : "Pause"}
-                  </button>
-                </div>
-              ))}
-            <button
-              className="option-action"
-              onClick={() => {
-                tools.current?.close();
-                newRoutine();
-              }}
-            >
-              <Plus size={16} /> Add a repeating task
-            </button>
-          </div>
-        </details>
+        <RoutineManager routines={data.routines} onEdit={routine => {
+          tools.current?.close();
+          setEditor({ routine, date: today });
+        }} onPause={routine => setData(d => ({...d, routines: d.routines.map(r => r.id === routine.id ? setPaused(r, !r.paused, today) : r)}))}
+        onAdd={() => { tools.current?.close(); newRoutine(); }}
+        onDelete={selected => {
+          const ids = new Set(selected.map(r => r.id));
+          setData(d => endRoutines(d, ids, today));
+          setUndoAction({id:uid(),label:`Removed ${selected.length} repeating ${selected.length === 1 ? 'task' : 'tasks'}`,restore:d=>restoreRoutines(d,selected,today)});
+        }} />
         <details className="option-group">
           <summary>Important dates</summary>
           <div className="option-content">

@@ -210,3 +210,27 @@ it('scopes diagnostics to the account and exposes aggregate usage only to the ve
  for(const [username,isOwner] of [['owner',true],['friend',false]]){const login=await call('login',{body:{email:username,password:'testing-password'}}),cookie=login.headers['Set-Cookie'].split(';')[0];const result=await call('diagnostics',{method:'GET',cookie});expect(result.statusCode).toBe(200);expect(result.body.healthy).toBe(true);expect(result.body.records).toBeGreaterThan(0);expect(!!result.body.platform).toBe(isOwner);expect(JSON.stringify(result.body)).not.toContain('password');}
  expect((await call('diagnostics',{method:'GET'})).statusCode).toBe(401);
 });
+
+it('atomically claims each automatic popup once per account across devices',async()=>{
+ const first=await call('login',{body:{email:'friend',password:'testing-password'}});
+ const second=await call('login',{body:{email:'friend',password:'testing-password'}});
+ const other=await call('login',{body:{email:'owner',password:'testing-password'}});
+ const claim=(login,key)=>call('rpc',{cookie:login.headers['Set-Cookie'].split(';')[0],body:{name:'eldly_shared_claim_presentation',args:{presentation_key:key}}});
+ for(const key of ['streak:2026-12-14','week:2026-12-07','month:2026-11-01','year:2025-01-01']){
+  const results=await Promise.all([claim(first,key),claim(second,key)]);
+  expect(results.map(r=>r.statusCode)).toEqual([200,200]);
+  expect(results.map(r=>r.body.data).sort()).toEqual([false,true]);
+  expect((await claim(first,key)).body.data).toBe(false);
+  expect((await claim(other,key)).body.data).toBe(true);
+ }
+ expect((await claim(first,'streak:2026-12-15')).body.data).toBe(true);
+ expect((await claim(first,'unbounded-key')).statusCode).toBe(400);
+ expect((await call('rpc',{body:{name:'eldly_shared_claim_presentation',args:{presentation_key:'streak:2026-12-14'}}})).statusCode).toBe(401);
+});
+it('respects recap receipts saved by older clients',async()=>{
+ const key='week:2026-10-12';
+ await db.query('select myspace_account_apply($1,$2::jsonb)',[friend,JSON.stringify([{record_key:JSON.stringify(['checkly-data-v1','recapSeen',key]),value:{node:'value',value:true}}])]);
+ const login=await call('login',{body:{email:'friend',password:'testing-password'}});
+ const result=await call('rpc',{cookie:login.headers['Set-Cookie'].split(';')[0],body:{name:'eldly_shared_claim_presentation',args:{presentation_key:key}}});
+ expect(result.statusCode).toBe(200);expect(result.body.data).toBe(false);
+});

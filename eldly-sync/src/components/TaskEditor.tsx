@@ -85,45 +85,26 @@ export default function Editor({
   );
   const [confirmDelete,setConfirmDelete]=useState(false);
   const [advanced, setAdvanced] = useState(false);
-  const dialog = useRef<HTMLElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-      if (e.key === "Tab") {
-        const elements = Array.from(
-          dialog.current?.querySelectorAll<HTMLElement>(
-            "button,input,select,textarea",
-          ) || [],
-        ).filter((x) => !x.hasAttribute("disabled"));
-        const first = elements[0],
-          last = elements[elements.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", handler);
+    const previousOverflow = document.body.style.overflow;
+    dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLInputElement>('input')?.focus();
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", handler);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
       previous?.focus();
     };
   }, []);
   return (
-    <div className="modal-backdrop" onClick={close}>
-      <section
+      <dialog
         ref={dialog}
-        className={"modal editor" + (editor.quick ? " quick-task-editor" : "")}
+        className={"modal editor task-editor-dialog" + (editor.quick ? " quick-task-editor" : "")}
         role="dialog"
         aria-modal="true"
         aria-labelledby="editor-title"
-        onClick={(e) => e.stopPropagation()}
+        onCancel={(e) => { e.preventDefault(); close(); }}
       >
         <ModalClose close={close} />
 
@@ -136,6 +117,7 @@ export default function Editor({
             e.preventDefault();
             if (
               !parseWeeklyTitle(title).title ||
+              (type === "routine" && !["daily", "days", "monthly"].includes(frequency) && !weekdaysSelected.length) ||
               (type === "routine" &&
                 frequency === "weeks" &&
                 !selectedSchoolWeeks)
@@ -191,7 +173,6 @@ export default function Editor({
           <label>
             Task name
             <input
-              autoFocus
               required
               placeholder={editor.quick ? "Task name" : "e.g. A little progress on my project"}
               value={title}
@@ -203,7 +184,7 @@ export default function Editor({
             <div className="schedule-heading"><Repeat2 size={17} /><span>Schedule & repeat</span></div>
             <label className="repeat-label">Repeat
               <select aria-label="Repeat" value={type === 'routine' ? frequency : type === 'deadline' ? 'deadline' : 'none'} onChange={e => {
-                if (e.target.value === 'none') setType(editor.task?.deadline ? 'deadline' : 'task');
+                if (e.target.value === 'none') setType('task');
                 else if (e.target.value === 'deadline') setType('deadline');
                 else { setType('routine'); setFrequency(e.target.value as Routine['frequency']); if(e.target.value === 'days' && interval === 1) setInterval(2); }
               }}>
@@ -232,7 +213,11 @@ export default function Editor({
               <input
                 type="date"
                 required
-                value={date}
+                value={type === "deadline" ? due || date : date}
+                onInput={(e) => {
+                  setDate(e.currentTarget.value);
+                  if (type === "deadline") setDue(e.currentTarget.value);
+                }}
                 onChange={(e) => {
                   setDate(e.target.value);
                   if (type === "deadline") setDue(e.target.value);
@@ -349,7 +334,7 @@ export default function Editor({
                 </label>
               )}
 
-              {editor.task && !editor.task.completed && <label>Completed on<input type="date" max={localDay()} value={completedOn} onChange={e=>setCompletedOn(e.target.value)}/></label>}
+              {editor.task && !editor.task.completed && <label>Completed on<input type="date" max={localDay()} value={completedOn} onInput={e=>setCompletedOn(e.currentTarget.value)} onChange={e=>setCompletedOn(e.target.value)}/></label>}
               <label>
                 Notes
                 <textarea
@@ -364,6 +349,7 @@ export default function Editor({
                   <input
                     type="date"
                     value={due}
+                    onInput={(e) => setDue(e.currentTarget.value)}
                     onChange={(e) => setDue(e.target.value)}
                   />
                 </label>
@@ -386,7 +372,7 @@ export default function Editor({
               </label>
             </>
           )}
-          {editor.task?.completed && <label>Completed on<input type="date" max={localDay()} value={completedOn} onChange={e=>setCompletedOn(e.target.value)}/></label>}
+          {editor.task?.completed && <label>Completed on<input type="date" max={localDay()} value={completedOn} onInput={e=>setCompletedOn(e.currentTarget.value)} onChange={e=>setCompletedOn(e.target.value)}/></label>}
           {extraActions}
           {confirmDelete&&<div className="task-delete-confirm" role="alert"><p>{editor.routine?"Stop future occurrences of this routine?":"Delete this task?"}</p><button type="button" className="danger" onClick={onDelete}>Confirm delete</button><button type="button" onClick={()=>setConfirmDelete(false)}>Keep it</button></div>}
           <div className="form-actions">
@@ -406,7 +392,7 @@ export default function Editor({
             <button
               className="primary"
               disabled={
-                type === "routine" &&
+                !parseWeeklyTitle(title).title || type === "routine" &&
                 ((frequency !== "daily" && frequency !== "days" && frequency !== "monthly" && !weekdaysSelected.length) ||
                   (frequency === "weeks" && !selectedSchoolWeeks))
               }
@@ -423,7 +409,6 @@ export default function Editor({
             </button>
           </div>
         </form>
-      </section>
-    </div>
+      </dialog>
   );
 }

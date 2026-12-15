@@ -1,3 +1,4 @@
+import HomeLink from './HomeLink';
 import {useLocalDay} from '../useLocalDay';
 import DailyAppShortcut from './DailyAppShortcut';
 import {readTrackingView,rememberTrackingView,type TrackingView} from '../trackingView';
@@ -8,7 +9,7 @@ import TrackerSettings from './TrackerSettings';
 import RewardsCard from './RewardsCard';
 import TrackerEditor from "./TrackerEditor";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, Volume2, VolumeX, X, Plus, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Volume2, VolumeX, X, Plus, Check } from "lucide-react";
 import { localDay, parse, format, add } from "../engine";
 import { useMappingData } from "../useMappingData";
 import { HABITS, getHabits, entryDescription, type Habit, type MappingEntry } from "../mapping";
@@ -40,7 +41,7 @@ export default function MappingPage({ onHome }: { onHome: () => void }) {
   return (
     <main className="mapping-page">
       <DailyAppShortcut to="check"/>
-      <button className="eldly-back" onClick={onHome}><ChevronLeft size={20} /> Home</button>
+      <HomeLink onClick={onHome}/>
       <header className="mapping-title trackly-title"><div><h1 ref={heading} tabIndex={-1}>Track</h1></div><button className="trackly-sound" aria-label={sound ? "Mute Check and Track sounds" : "Enable Check and Track sounds"} aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 size={20} /> : <VolumeX size={20} />}</button></header>
       <div className="tracking-toolbar"><div className="tracking-views" role="group" aria-label="Tracking view">{(['monthly','daily'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);rememberTrackingView(mode);}}>{mode==='monthly'?'Monthly':'Daily'}</button>)}</div>{getHabits(data).length>0&&<button className="track-manage" onClick={()=>setManage(true)}>Customize trackers</button>}</div>
       {!getHabits(data).length?<section className="app-empty"><h2>Start with one habit.</h2><p>Check off a habit or log your time.</p><button className="empty-action" onClick={()=>setManage(true)}><Plus size={17}/> Add your first tracker</button></section>:view==='daily'?<section className="tracking-daily" aria-label="Daily tracking">
@@ -48,7 +49,7 @@ export default function MappingPage({ onHome }: { onHome: () => void }) {
         <div className="daily-trackers">{getHabits(data).map(habit=>{
           const entry=data.entries[day]?.[habit.id];
           const linked=entry?.kind==='check'&&entry.source==='checkly';
-          return <div className="daily-tracker" key={habit.id} style={{'--habit-color':COLORS[habit.color]} as CSSProperties}><i aria-hidden="true"/><div><strong>{habit.label}</strong><span>{entry?entryDescription(entry,habit):'Not recorded'}{linked?' · Managed in Check':''}</span></div><button disabled={!canTrack(data,habit.id,day,today)||linked} aria-label={`${habit.kind==='check'?(entry?'Unmark':'Complete'):(entry?'Edit':'Log')} ${habit.label}`} aria-pressed={habit.kind==='check'?!!entry:undefined} className={entry?'is-recorded':''} onClick={()=>habit.kind==='check'?write(day,habit.id,entry?undefined:{kind:'check'}):setEditor({habit,day})}>{habit.kind==='check'?(entry?<Check size={21}/>:<Plus size={21}/>):entry?'Edit':'Log'}</button></div>;
+          return <div className="daily-tracker" key={habit.id} style={{'--habit-color':COLORS[habit.color]} as CSSProperties}><i aria-hidden="true"/><div><strong>{habit.label}</strong><span>{entry?entryDescription(entry,habit):'Not recorded'}{linked?' · Managed in Check':''}</span></div><button disabled={!canTrack(data,habit.id,day,today)||linked} aria-label={`${habit.kind==='check'?(entry?'Unmark':'Complete'):(entry?'Edit':'Log')} ${habit.label}`} aria-pressed={habit.kind==='check'?!!entry:undefined} className={entry?'is-recorded':''} onClick={()=>habit.kind==='check'?write(day,habit.id,entry?undefined:{kind:'check'}):setEditor({habit,day})}>{habit.kind==='check'?(entry?<Check size={21}/>:<Plus size={21}/>):entry?<Pencil size={19} aria-hidden="true"/>:<Plus size={21} aria-hidden="true"/>}</button></div>;
         })}</div>
       </section>:<>
       <div className="mapping-month-bar">

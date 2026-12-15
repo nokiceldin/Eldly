@@ -8,16 +8,18 @@ export function useAppVisits() {
   useEffect(() => {
     let recordedDay = '';
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const visit = () => {
+    let pending=false, alive=true;
+    const visit = async () => {
       if (document.visibilityState !== 'visible') return;
       const day = localDay();
-      if (day === recordedDay) return;
+      if (day === recordedDay || pending) return;
+      pending=true;
       try {
         recordAppVisit(day);
-        const next = claimVisitCelebration(day);
-        if (next) setCelebration(next);
+        const next = await claimVisitCelebration(day);
+        if (next && alive && day===localDay()) setCelebration(next);
         recordedDay = day;
-      } catch { /* Existing storage errors stay visible in the app. Retry on the next interaction. */ }
+      } catch { /* Existing storage errors stay visible in the app. Retry on the next interaction. */ } finally { pending=false; }
     };
     timer = setTimeout(visit, 0);
     window.addEventListener('focus', visit);
@@ -25,6 +27,7 @@ export function useAppVisits() {
     window.addEventListener('keydown', visit);
     document.addEventListener('visibilitychange', visit);
     return () => {
+      alive=false;
       clearTimeout(timer);
       window.removeEventListener('focus', visit);
       window.removeEventListener('pointerdown', visit);

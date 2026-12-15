@@ -1,3 +1,5 @@
+import { canTrack } from '../trackingBounds';
+import HomeLink from './HomeLink';
 import {useLocalDay} from '../useLocalDay';
 import CoinHistoryPanel from './CoinHistoryPanel';
 import {metricGoalTimeline,metricGoals} from '../metricGoals';
@@ -24,7 +26,7 @@ export default function ProgressPage({ onHome }: { onHome: () => void }) {
   const [historyLimit, setHistoryLimit] = useState(31);
   const [period, setPeriod] = useState<Period>("week");
   const [anchor, setAnchor] = useState(today);
-  const [custom, setCustom] = useState<Range>({ from: add(today, -29), to: today });
+  const [custom, setCustom] = useState<Range>({ from: add(today, -29) < mappingStart(data) ? mappingStart(data) : add(today, -29), to: today });
   const [day, setDay] = useState(today);
   const [editor, setEditor] = useState<Habit | null>(null);
   const [backupError, setBackupError] = useState("");
@@ -41,7 +43,7 @@ export default function ProgressPage({ onHome }: { onHome: () => void }) {
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); heading.current?.focus({ preventScroll: true }); }, []);
   const validRange = period !== "custom" || (validDate(custom.from) && validDate(custom.to) && custom.from <= custom.to);
   const requestedRange = period === "custom" && validRange ? custom : periodRange(period === "custom" ? "week" : period, anchor, data);
-  const range = { ...requestedRange, from: requestedRange.from < mappingStart(data) ? mappingStart(data) : requestedRange.from };
+  const range = requestedRange;
   useEffect(() => { window.scrollTo({top:0,behavior:"instant"}); heading.current?.focus(); setHistoryLimit(31); }, [metric]);
   const stats = useMemo(() => Object.fromEntries(metrics.map(metric => [metric, metricStats(data, metric, range, "primary", today)])) as Record<Metric, ReturnType<typeof metricStats>>, [data, range.from, range.to, today]);
   const loggedDays = Object.entries(data.entries).filter(([date, row]) => date >= range.from && date <= range.to && metrics.some(id => row[id])).length;
@@ -50,7 +52,7 @@ export default function ProgressPage({ onHome }: { onHome: () => void }) {
   const timeline=metric?metricGoalTimeline({...load(),mapping:data},metric,range,isPersonalOwner(),today):[];
   const targets=metric?metricGoals({...load(),mapping:data},metric,range,isPersonalOwner(),today):[];
   return <main className="progress-page">
-    <button className="eldly-back" onClick={() => metric || goalsOpen ? back() : onHome()}><ChevronLeft size={20} /> {metric || goalsOpen ? "Data" : "Home"}</button>
+    {metric || goalsOpen ? <button className="eldly-back" onClick={back}><ChevronLeft size={20}/> Data</button> : <HomeLink onClick={onHome}/>}
     <header className="progress-heading progress-heading-minimal">
       <h1 ref={heading} tabIndex={-1}>{metric ? metricLabel(metric,data) : goalsOpen ? "Goals" : "Data"}</h1>
       <div className="progress-header-actions">
@@ -69,21 +71,21 @@ export default function ProgressPage({ onHome }: { onHome: () => void }) {
         {period !== "all" && period !== "custom" && <button aria-label="Next period" onClick={() => setAnchor(shiftPeriod(anchor, period, 1))}><ChevronRight size={20} /></button>}
         {period !== "all" && period !== "custom" && <button className="progress-current" onClick={() => setAnchor(today)}>Today</button>}
       </div>
-      {period === "custom" && <div className="progress-custom"><label>From<input ref={customFrom} type="date" min={mappingStart(data)} max="9999-12-31" value={custom.from} onInput={e => {const value=e.currentTarget.value;setCustom(old => ({ ...old, from: value }));}} onChange={e => setCustom(old => ({ ...old, from: e.target.value }))} /></label><label>To<input ref={customTo} type="date" min={mappingStart(data)} max="9999-12-31" value={custom.to} onInput={e => {const value=e.currentTarget.value;setCustom(old => ({ ...old, to: value }));}} onChange={e => setCustom(old => ({ ...old, to: e.target.value }))} /></label></div>}
-      <button className="progress-filter-done" onClick={() => {if(period==="custom")setCustom({from:customFrom.current?.value||custom.from,to:customTo.current?.value||custom.to});setFiltersOpen(false);}}>Done</button>
+      {period === "custom" && <div className="progress-custom"><label>From<input ref={customFrom} aria-invalid={!validRange} aria-describedby={!validRange?"progress-range-error":undefined} type="date" min={mappingStart(data)} max="9999-12-31" value={custom.from} onInput={e => {const value=e.currentTarget.value;setCustom(old => ({ ...old, from: value }));}} onChange={e => setCustom(old => ({ ...old, from: e.target.value }))} /></label><label>To<input ref={customTo} aria-invalid={!validRange} aria-describedby={!validRange?"progress-range-error":undefined} type="date" min={mappingStart(data)} max="9999-12-31" value={custom.to} onInput={e => {const value=e.currentTarget.value;setCustom(old => ({ ...old, to: value }));}} onChange={e => setCustom(old => ({ ...old, to: e.target.value }))} /></label></div>}
+      <button className="progress-filter-done" disabled={!validRange} onClick={() => {if(period==="custom")setCustom({from:customFrom.current?.value||custom.from,to:customTo.current?.value||custom.to});setFiltersOpen(false);}}>Done</button>
     </section>}
     {validRange&&goalsOpen&&<CoinHistoryPanel data={load()} range={range}/>}
     {validRange && goalsOpen && (isPersonalOwner() ? <GoalsPanel range={range} mapping={data} expanded /> : <><PersonalGoalsPanel range={range} mapping={data}/>{!metrics.length&&<a className="empty-action" href="#trackly/new"><Plus size={17}/> Create a tracker with a goal</a>}</>)}
     {validRange && !goalsOpen ? <>
       {!metrics.length&&<section className="app-empty"><h2>Your progress starts with one habit.</h2><p>Log a habit to see your progress.</p><a className="empty-action" href="#trackly/new"><Plus size={17}/> Create your first tracker</a></section>}
-      {!metric&&metrics.length>0&&<p className="progress-takeaway" role="status"><strong>{loggedDays} {loggedDays===1?'day':'days'} logged</strong><span>{period==='week'?'this week':'in this period'}</span></p>}
+      {!metric&&metrics.length>0&&<p className="progress-takeaway" role="status"><strong>{loggedDays} {loggedDays===1?'day':'days'} logged</strong><span>{period==='week'&&anchor>=periodRange('week',today,data).from&&anchor<=periodRange('week',today,data).to?'this week':'in this period'}</span></p>}
       <div className="progress-charts">{(metric ? [metric] : metrics).map(id => <MetricCard key={`${id}:${range.from}:${range.to}`} metric={id} data={data} range={range} onOpen={metric ? undefined : () => openMetric(id)} onSelectDay={date => {setDay(date); if(isCountMetric(id,data))save(date,id,data.entries[date]?.[id]?undefined:{kind:"check"});else setEditor(getHabits(data).find(h=>h.id===id)!);}} />)}</div>
       {metric && <>
         <div className="progress-highlights metric-detail-stats"><div><span>Total</span><strong>{humanValue(stats[metric].total,metric,data)}</strong></div><div><span>{isCountMetric(metric,data)?"Days tracked":"Daily average"}</span><strong>{isCountMetric(metric,data)?stats[metric].total:stats[metric].average===null?"—":humanValue(stats[metric].average!,metric,data)}</strong></div>{targets.length?<div className="metric-goal-stat"><span>{timeline.length>1?'Goal at range end':targets[0].label}</span>{targets.map(g=><strong key={g.id}>{g.value}</strong>)}</div>:<div className="metric-goal-stat"><span>Goal</span><strong className="metric-no-goal">Not set</strong></div>}</div>
         {timeline.length>1&&<details className="metric-target-history"><summary>Goal changes</summary>{timeline.map(s=><div key={s.from}><span>{format(s.from,{month:'short',day:'numeric'})} – {format(s.to,{month:'short',day:'numeric',year:'numeric'})}</span><strong>{s.value}</strong></div>)}</details>}
-        <section className="metric-history"><h2>Daily history</h2>{metricValues(data,metric,range).slice().reverse().slice(0,historyLimit).map(row => <button key={row.date} onClick={() => {setDay(row.date); const habit=getHabits(data).find(h=>h.id===metric)!; if(isCountMetric(metric,data))save(row.date,metric,data.entries[row.date]?.[metric]?undefined:{kind:"check"});else setEditor(habit);}}><span>{format(row.date,{weekday:"short",month:"short",day:"numeric"})}</span><strong>{data.entries[row.date]?.[metric] ? entryDescription(data.entries[row.date][metric]!,getHabits(data).find(h=>h.id===metric)) : humanValue(0,metric,data)}</strong><Plus size={14}/></button>)}{metricValues(data,metric,range).length>historyLimit&&<button className="metric-load-more" onClick={()=>setHistoryLimit(n=>n+62)}>More dates</button>}</section>
+        <section className="metric-history"><h2>Daily history</h2>{metricValues(data,metric,range).slice().reverse().slice(0,historyLimit).map(row => <button key={row.date} disabled={!canTrack(data,metric,row.date,today) && !data.entries[row.date]?.[metric]} onClick={() => {setDay(row.date); const habit=getHabits(data).find(h=>h.id===metric)!; if(isCountMetric(metric,data))save(row.date,metric,data.entries[row.date]?.[metric]?undefined:{kind:"check"});else setEditor(habit);}}><span>{format(row.date,{weekday:"short",month:"short",day:"numeric"})}</span><strong>{data.entries[row.date]?.[metric] ? entryDescription(data.entries[row.date][metric]!,getHabits(data).find(h=>h.id===metric)) : humanValue(0,metric,data)}</strong><Plus size={14}/></button>)}{metricValues(data,metric,range).length>historyLimit&&<button className="metric-load-more" onClick={()=>setHistoryLimit(n=>n+62)}>More dates</button>}</section>
       </>}
-    </> : !validRange && <p role="alert" className="mapping-error">The start date must be on or before the end date.</p>}
+    </> : !validRange && <p role="alert" className="mapping-error" id="progress-range-error">Choose both dates, with the start on or before the end.</p>}
     {editor && <EntryEditor key={`${editor.id}:${day}`} habit={editor} day={day} entry={data.entries[day]?.[editor.id]} close={() => setEditor(null)} save={entry => save(day, editor.id, entry)} />}
   </main>;
 }

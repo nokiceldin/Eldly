@@ -65,8 +65,8 @@ export default function HomePage({ headingRef }: { headingRef: RefObject<HTMLHea
         </div>
       </section>}
 
-      {goalSummary ? <button className="home-goal-summary home-goal-button" ref={goalsButton} aria-haspopup="dialog" aria-expanded={goalsOpen} aria-controls={goalsOpen?"weekly-goal-bubble":undefined} onClick={()=>setGoalsOpen(open=>!open)}><span><strong>{goalSummary.achieved}/{goalSummary.total}</strong> goals met this week</span><ChevronRight size={18} aria-hidden="true"/></button> : <p className="home-goal-summary">Goals unavailable right now.</p>}
-      {taskSummary&&<p className="home-task-summary"><strong>{taskSummary.done}/{taskSummary.total}</strong> tasks done today</p>}
+      {goalSummary?.total === 0 ? <a className="home-goal-summary home-summary-link" href="#trackly/new">Set your first habit goal<ChevronRight size={18} aria-hidden="true"/></a> : goalSummary ? <button className="home-goal-summary home-goal-button" ref={goalsButton} aria-haspopup="dialog" aria-expanded={goalsOpen} aria-controls={goalsOpen?"weekly-goal-bubble":undefined} onClick={()=>setGoalsOpen(open=>!open)}><span><strong>{goalSummary.achieved}/{goalSummary.total}</strong> goals met this week</span><ChevronRight size={18} aria-hidden="true"/></button> : <p className="home-goal-summary">Goals unavailable right now.</p>}
+      {taskSummary&&<a className="home-task-summary home-summary-link" href="#checkly">{taskSummary.total ? <span><strong>{taskSummary.done}/{taskSummary.total}</strong> tasks done today</span> : <span>No tasks today. Plan your day</span>}<ChevronRight size={16} aria-hidden="true"/></a>}
       {goalsOpen&&<WeeklyGoalDialog goals={goalDetails} anchor={goalsButton} close={()=>setGoalsOpen(false)}/>}
     </main>
   );

@@ -132,6 +132,17 @@ export function createAccountHandler(sql){
    const owner=user.app_metadata?.legacy_owner===true;
    // Account identity comes exclusively from the server-verified session.
    switch(body.name){
+    case 'eldinos_account_claim_presentation':case 'eldly_shared_claim_presentation':{
+     const key=args.presentation_key;
+     if(typeof key!=='string'||!/^(streak|week|month|year):\d{4}-\d{2}-\d{2}$/.test(key)||Number.isNaN(Date.parse(key.slice(key.indexOf(':')+1)+'T12:00:00Z')))return res.status(400).json({error:'Invalid presentation key'});
+     await social.ensure();
+     // Respect recap receipts from earlier versions, then arbitrate concurrent devices.
+     const claimed=await sql.query(`insert into myspace_presentation_claims(user_id,presentation_key)
+      select $1::uuid,$2::text where not exists (
+       select 1 from eldinos_account_records where user_id=$1::uuid and record_key=$3 and not deleted and value='{"node":"value","value":true}'::jsonb
+      ) on conflict(user_id,presentation_key) do nothing returning presentation_key`,[user.id,key,JSON.stringify(['checkly-data-v1','recapSeen',key])]);
+     result=[{data:claimed.length===1}];break;
+    }
     case 'eldinos_account_pull':case 'eldly_shared_pull':{
      const revision=args.after_revision??0;if(!Number.isSafeInteger(revision)||revision<0)return res.status(400).json({error:'Invalid revision'});
      await social.ensure();

@@ -1,5 +1,6 @@
+import HomeLink from './HomeLink';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Feather, X, Maximize2, Minimize2, BookOpen, FileText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Feather, X, Maximize2, Minimize2, BookOpen, FileText } from 'lucide-react';
 import { scopedKey } from '../accountScope';
 import { bookColors, editJournalPage, hasJournalDate, withJournalBuffer, newJournalPage, readBook, readJournalPosition, type JournalPageData } from '../journal';
 import './journal.css';
@@ -140,7 +141,7 @@ export default function JournalPage({ onHome }: { onHome: () => void }) {
   // Reveal the destination underneath a two-sided leaf rotating around the binding.
   const shown=turn?.to??index;
   return <main ref={space} className={`journal-space journal-v2 ${single?'journal-single':''} ${fullscreen?'journal-fullscreen':''} ${design.paper==='white'?'journal-white':''} ${design.ruled?'':'journal-unruled'}`} style={{'--book-color':bookColors[design.color]} as CSSProperties}>
-    <header className="journal-nav"><button onClick={onHome} aria-label="My space"><ArrowLeft size={18}/></button></header>
+    <header className="journal-nav"><HomeLink onClick={onHome}/></header>
     <section className="journal-intro"><h1 ref={heading} tabIndex={-1}>Let your mind wander.</h1></section>
     {!opened?<button className="journal-cover" onClick={openBook} aria-label="Open your journal"><span className="journal-cover-border"><Feather size={30} strokeWidth={1}/><span className="journal-cover-title">{design.title}</span>{design.subtitle&&<span className="journal-cover-subtitle">{design.subtitle}</span>}</span><i className="journal-ribbon"/></button>:<section className="journal-book-area" aria-label="Your open journal" aria-busy={returning}>
       <div ref={stage} className="journal-stage" style={{width:(single?JOURNAL_PAPER.width:JOURNAL_PAPER.width*2)*scale,height:JOURNAL_PAPER.height*scale}}><div style={{width:single?420:840,transform:`scale(${scale})`}} className={`journal-book ${turn?'is-turning':''} ${returning?'is-returning':''}`} onTouchStart={e=>{const t=e.touches[0];touch.current={x:t.clientX,y:t.clientY};}} onTouchCancel={()=>{touch.current=null;}} onTouchEnd={e=>{if(!touch.current)return;const t=e.changedTouches[0],dx=t.clientX-touch.current.x,dy=t.clientY-touch.current.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.8)flip(dx<0?1:-1);touch.current=null;}}>

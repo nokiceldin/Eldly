@@ -31,6 +31,7 @@ button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
+a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -2021,3 +2022,66 @@ body:has(.journal-fullscreen) .app-bottom-nav { display: none; }
 .goal-status { display: grid; place-items: center; width: 19px; height: 19px; flex-shrink: 0; border: 1px solid #7b7567; border-radius: 50%; }
 .goal-status.is-checked { background: #aec994; border-color: #aec994; color: #27311f; }
 .weekly-goal-bubble p { padding: 12px 0; color: #bcb3a1; font-size: 13px; }
+
+/* Shared home navigation and selectable repeating schedules. */
+button.home-link,
+.journal-nav button.home-link,
+.packly-page button.home-link {
+  display:inline-flex; align-items:center; gap:5px; width:auto; min-width:0;
+  min-height:44px; padding:0 8px 0 0; background:none;
+  font-family:inherit; font-size:17px; font-weight:400; color:#c5c5bb; flex-shrink:0;
+}
+.home-link svg { flex-shrink:0; }
+.home-link:hover { color:#eeeae0; }
+.check-toolbar-inner .toolbar-options { display:grid;place-items:center;width:40px;height:44px;padding:0; }
+.routine-heading { display:flex;align-items:center;gap:8px; }
+.routine-heading > svg { color:#c9b57d; }
+.routine-count { border-radius:20px;background:#30302a;padding:2px 7px;font-size:11px;color:#bebcad; }
+.routine-hint { color:#a6a69a;font-size:12px;line-height:1.6;margin:0 0 12px; }
+.routine-selection-bar { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px; }
+.routine-selection-bar > button { min-height:38px;padding:6px 9px;border-radius:8px;color:#d8bc74; }
+.routine-selection-bar > span { flex:1;color:#aaa99e;text-align:right; }
+.routine-selection-bar .routine-delete { display:flex;align-items:center;gap:6px;color:#f1aba0;background:#b9534420;border:1px solid #ba665333; }
+.routine-list { display:grid;gap:7px; }
+.routine-card { display:flex;align-items:center;gap:6px;border:1px solid #383831;border-radius:12px;background:#22221f;transition:background .15s,border-color .15s; }
+.routine-card:hover { background:#292923; }
+.routine-card.is-selected { background:#bca15b16;border-color:#bca15b99; }
+.routine-select { display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:13px 0 13px 12px;cursor:pointer; }
+.routine-select input { width:18px;height:18px;flex-shrink:0;accent-color:#d8bc74;cursor:pointer; }
+.routine-description { min-width:0; }
+.routine-title { display:block;font-size:14px;line-height:1.5;overflow-wrap:anywhere; }
+.routine-description small { display:block;color:#aaa99d;font-size:11px;line-height:1.6;margin-top:3px; }
+.routine-paused { display:inline-block;color:#d6bd82;background:#d6bd8212;border-radius:5px;padding:1px 5px;font-size:10px;margin-top:5px; }
+.routine-actions { display:flex;align-items:center;gap:0;padding-right:5px; }
+.routine-actions button { width:36px;height:44px;display:grid;place-items:center;color:#b9b8aa;border-radius:8px; }
+.routine-actions button:hover,.routine-actions button[aria-pressed=true] { color:#e4cb8a;background:#d8bc7410; }
+.routine-empty { color:#aaa99d;font-size:13px;line-height:1.6;padding:14px 0; }
+.routine-undo { display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:12px 0;border-radius:10px;background:#303328;color:#dbddcb;font-size:12px; }
+.routine-undo button { color:#e3c77d;min-height:36px; }
+@media(max-width:380px){.check-toolbar-inner{flex-wrap:wrap}.check-toolbar-inner .week-switcher{order:3;flex-basis:100%;justify-content:center}.routine-actions{flex-direction:column}.routine-actions button{height:34px}.options-dialog{padding:16px}}
+@media(prefers-reduced-motion:reduce){.routine-card{transition:none}}
+
+/* Practical UI review: clear entry points and consistent keyboard feedback. */
+.home-summary-link { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; text-decoration: none; border-radius: 10px; }
+.home-summary-link:hover { background: #ffffff06; }
+.quick-add input::placeholder { color: #a4a497; font-size: 15px; }
+.quick-add input:focus-visible { outline: 2px solid #bca15b; outline-offset: 3px; border-radius: 4px; }
+.quick-add { flex-wrap: wrap; }
+.quick-add input { flex: 1 1 180px; }
+.quick-add > button { flex-shrink: 0; min-width: 44px; min-height: 44px; }
+.task-editor-dialog { position: fixed; inset: 0; margin: auto; }
+.task-editor-dialog::backdrop { background: #0008; backdrop-filter: blur(3px); }
+.progress-heading h1, .metric-card-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.progress-heading-minimal { flex-wrap: wrap; }
+.progress-custom input { width: 100%; }
+input[aria-invalid="true"] { border-color: #e5a394; }
+@media (max-width: 380px) {
+  .progress-header-actions { flex-wrap: wrap; }
+  .quick-add input { flex-basis: 100%; }
+}
+
+@media (max-width: 380px) {
+  /* The week switcher occupies a second toolbar row at this width. */
+  .note-page { padding-top: calc(124px + env(safe-area-inset-top, 0px)); }
+  .note-day { scroll-margin-top: calc(124px + env(safe-area-inset-top, 0px)); }
+}
