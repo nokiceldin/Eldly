@@ -10,7 +10,7 @@ import RewardsCard from './RewardsCard';
 import TrackerEditor from "./TrackerEditor";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Volume2, VolumeX, X, Plus, Check } from "lucide-react";
-import { localDay, parse, format, add } from "../engine";
+import { localDay, parse, format, add, monday } from "../engine";
 import { useMappingData } from "../useMappingData";
 import { HABITS, getHabits, entryDescription, type Habit, type MappingEntry } from "../mapping";
 const COLORS = { yellow: "#f3cf6d", green: "#9cdaa8", blue: "#93c9f0", pink: "#efa9ca", red: "#f09898", purple: "#baa8ed" };
@@ -29,21 +29,29 @@ export default function MappingPage({ onHome }: { onHome: () => void }) {
   const scroll = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const current = parse(month);
-  const days = Array.from({ length: new Date(current.getFullYear(), current.getMonth() + 1, 0).getDate() }, (_, i) => month.slice(0, 8) + String(i + 1).padStart(2, "0"));
+  const weekly = view === 'weekly';
+  const [weekOffset, setWeekOffset] = useState(0);
+  const start = add(monday(today), weekOffset * 7);
+  const end = add(start, 6);
+  const period = weekly ? 'week' : 'month';
+  const label = weekly
+    ? new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric'}).formatRange(parse(start), parse(end))
+    : format(month, {month:'long', year:'numeric'});
+  const days = weekly ? Array.from({length:7}, (_, i) => add(start, i)) : Array.from({ length: new Date(current.getFullYear(), current.getMonth() + 1, 0).getDate() }, (_, i) => month.slice(0, 8) + String(i + 1).padStart(2, "0"));
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
-    if (scroll.current) scroll.current.scrollLeft = month.slice(0, 7) === today.slice(0, 7) ? Math.max(0, Number(today.slice(-2)) - 2) * 44 : 0;
+    if (scroll.current) scroll.current.scrollLeft = !weekly && month.slice(0, 7) === today.slice(0, 7) ? Math.max(0, Number(today.slice(-2)) - 2) * 44 : 0;
   }, [month, today, view, data.habits?.length]);
-  const shift = (amount: number) => setMonth(localDay(new Date(current.getFullYear(), current.getMonth() + amount, 1, 12)));
+  const shift = (amount: number) => weekly ? setWeekOffset(offset => offset + amount) : setMonth(localDay(new Date(current.getFullYear(), current.getMonth() + amount, 1, 12)));
   return (
     <main className="mapping-page">
       <DailyAppShortcut to="check"/>
       <HomeLink onClick={onHome}/>
       <header className="mapping-title trackly-title"><div><h1 ref={heading} tabIndex={-1}>Track</h1></div><button className="trackly-sound" aria-label={sound ? "Mute Check and Track sounds" : "Enable Check and Track sounds"} aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? <Volume2 size={20} /> : <VolumeX size={20} />}</button></header>
-      <div className="tracking-toolbar"><div className="tracking-views" role="group" aria-label="Tracking view">{(['monthly','daily'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);rememberTrackingView(mode);}}>{mode==='monthly'?'Monthly':'Daily'}</button>)}</div>{getHabits(data).length>0&&<button className="track-manage" onClick={()=>setManage(true)}>Customize trackers</button>}</div>
+      <div className="tracking-toolbar"><div className="tracking-views" role="group" aria-label="Tracking view">{(['weekly','monthly','daily'] as const).map(mode=><button key={mode} aria-pressed={view===mode} onClick={()=>{setView(mode);rememberTrackingView(mode);}}>{mode==='weekly'?'Weekly':mode==='monthly'?'Monthly':'Daily'}</button>)}</div>{getHabits(data).length>0&&<button className="track-manage" onClick={()=>setManage(true)}>Customize trackers</button>}</div>
       {!getHabits(data).length?<section className="app-empty"><h2>Start with one habit.</h2><p>Check off a habit or log your time.</p><button className="empty-action" onClick={()=>setManage(true)}><Plus size={17}/> Add your first tracker</button></section>:view==='daily'?<section className="tracking-daily" aria-label="Daily tracking">
         <div className="mapping-month-bar"><button aria-label="Previous day" onClick={()=>setDay(add(day,-1))}><ChevronLeft size={21}/></button><button className="mapping-month-title" onClick={()=>setDay(today)} aria-label="Return to today">{day===today?'Today':format(day,{weekday:'long'})}<small>{format(day,{month:'short',day:'numeric',year:'numeric'})}</small></button><button aria-label="Next day" disabled={day>=today} onClick={()=>setDay(add(day,1))}><ChevronRight size={21}/></button></div>
         <div className="daily-trackers">{getHabits(data).map(habit=>{
@@ -53,14 +61,14 @@ export default function MappingPage({ onHome }: { onHome: () => void }) {
         })}</div>
       </section>:<>
       <div className="mapping-month-bar">
-        <button aria-label="Previous month" onClick={() => shift(-1)}><ChevronLeft size={21} /></button>
-        <button className="mapping-month-title" aria-label="Return to current month" onClick={() => setMonth(today.slice(0, 7) + "-01")}>{format(month, { month: "long", year: "numeric" })}</button>
-        <button aria-label="Next month" onClick={() => shift(1)}><ChevronRight size={21} /></button>
+        <button aria-label={`Previous ${period}`} onClick={() => shift(-1)}><ChevronLeft size={21} /></button>
+        <button className="mapping-month-title" aria-label={`Return to current ${period}`} aria-live="polite" onClick={() => weekly ? setWeekOffset(0) : setMonth(today.slice(0, 7) + "-01")}>{label}</button>
+        <button aria-label={`Next ${period}`} disabled={weekly && end >= today} onClick={() => shift(1)}><ChevronRight size={21} /></button>
       </div>
-      <div ref={scroll} className="mapping-scroll" role="region" aria-label="Monthly activity grid, scroll for more dates" tabIndex={0}>
+      <div ref={scroll} className={weekly ? "mapping-scroll mapping-week" : "mapping-scroll"} role="region" aria-label={weekly ? "Weekly activity grid" : "Monthly activity grid, scroll for more dates"} tabIndex={0}>
         <table className="mapping-grid">
-          <caption className="sr-only">{format(month, { month: "long", year: "numeric" })} activity map. Select a square to record or edit an activity.</caption>
-          <thead><tr><th scope="col" className="mapping-corner">{format(month, { month: "short" })}</th>{days.map((day, i) => <th scope="col" key={day} className={day === today ? "mapping-today" : ""} aria-current={day === today ? "date" : undefined}><span>{i + 1}</span><small>{format(day, { weekday: "narrow" })}</small></th>)}</tr></thead>
+          <caption className="sr-only">{label} activity map. Select a square to record or edit an activity.</caption>
+          <thead><tr><th scope="col" className="mapping-corner">{weekly ? "Tracker" : format(month, { month: "short" })}</th>{days.map((day) => <th scope="col" key={day} className={day === today ? "mapping-today" : ""} aria-current={day === today ? "date" : undefined}><span>{Number(day.slice(-2))}</span><small>{format(day, { weekday: weekly ? "short" : "narrow" })}</small></th>)}</tr></thead>
           <tbody>{getHabits(data).map((habit) => <tr key={habit.id} style={{ "--habit-color": COLORS[habit.color] } as CSSProperties}>
             <th scope="row"><button className="mapping-marker tracker-name-button" aria-label={`Edit ${habit.label} tracker`} onClick={()=>setSettings(habit.id)}>{habit.label}</button></th>
             {days.map((day) => {

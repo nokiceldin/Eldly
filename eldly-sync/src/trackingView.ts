@@ -1,9 +1,12 @@
 import { scopedKey } from './accountScope';
-export type TrackingView = 'monthly' | 'daily';
+export type TrackingView = 'weekly' | 'monthly' | 'daily';
 export function readTrackingView(): TrackingView {
-  try { return localStorage.getItem(scopedKey('track-view')) === 'daily' ? 'daily' : 'monthly'; }
-  catch { return 'monthly'; }
+  try {
+    const saved = localStorage.getItem(scopedKey('track-view-v2'));
+    return saved === 'daily' || saved === 'monthly' ? saved : 'weekly';
+  }
+  catch { return 'weekly'; }
 }
 export function rememberTrackingView(view: TrackingView) {
-  try { localStorage.setItem(scopedKey('track-view'), view); } catch { /* The view still works when storage is unavailable. */ }
+  try { localStorage.setItem(scopedKey('track-view-v2'), view); } catch { /* The view still works when storage is unavailable. */ }
 }

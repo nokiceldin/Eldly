@@ -2085,3 +2085,17 @@ input[aria-invalid="true"] { border-color: #e5a394; }
   .note-page { padding-top: calc(124px + env(safe-area-inset-top, 0px)); }
   .note-day { scroll-margin-top: calc(124px + env(safe-area-inset-top, 0px)); }
 }
+
+.mapping-week { min-height: 0; --label-width: clamp(88px, 26vw, 190px); }
+.mapping-week .mapping-grid { width: 100%; }
+.mapping-week .mapping-grid thead th:not(.mapping-corner),
+.mapping-week .mapping-grid td { width: auto; min-width: 0; }
+.mapping-week .mapping-cell { width: 100%; min-height: 50px; }
+.mapping-week .tracker-name-button { overflow-wrap: anywhere; max-width: 100%; }
+.mapping-week .mapping-grid thead small { font-size: 11px; }
+@media (max-width: 480px) {
+  .tracking-views { width: 100%; }
+  .tracking-views button { flex: 1; padding-inline: 5px; font-size: 15px; }
+  .mapping-week .mapping-grid thead small { font-size: 9px; }
+  .mapping-month-bar:has(+ .mapping-week) .mapping-month-title { font-size: 15px; padding-inline: 0; }
+}
